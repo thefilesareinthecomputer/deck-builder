@@ -1,6 +1,7 @@
 """deck.md -> Deck. See `deck-builder docs deck-md` for the format."""
 from __future__ import annotations
 
+import difflib
 import re
 import shlex
 from pathlib import Path
@@ -12,6 +13,11 @@ from deck_builder.errors import EnvError, Issue
 from deck_builder.model import SLIDE_KEYS, Bullets, Chart, Code, Deck, Image, Series, Slide, Table, Value, Where
 
 SPEC_VERSION = 1
+# The front matter keys deck-builder reads (`deck-builder docs deck-md`); any other key is UNKNOWN_KEY.
+DECK_KEYS = frozenset({"spec_version", "brand", "title", "author", "date", "default_layout", "slide_level",
+                       "output", "footer", "slide_numbers", "first_slide_number", "kicker", "fit", "density"})
+# Slide settings someone writes in the front matter, and the deck-wide key that does what they meant.
+DECK_FORM = {"layout": "default_layout", "slides": "slide_level", "level": "slide_level"}
 FIELD_LINE = re.compile(r"^([a-z_][\w-]*):(\s|$)")
 FENCE = re.compile(r"^(`{3,}|~{3,})(.*)$")
 HIGHLIGHT = re.compile(r"^\{(\d{1,6}(?:-\d{1,6})?(?:,\d{1,6}(?:-\d{1,6})?)*)\}$")
@@ -302,6 +308,13 @@ def parse(path: Path, row: dict[str, str] | None = None) -> tuple[Deck, list[Iss
     if issues:  # an unknown token or an unsafe data value: anything parsed past it would be noise
         return Deck(meta={}, slides=[], source=str(path)), issues
     meta, body, offset = split_front_matter(raw, name, issues)
+    for key in meta:
+        if key not in DECK_KEYS:
+            guess = DECK_FORM.get(str(key)) or next(iter(difflib.get_close_matches(str(key), DECK_KEYS, 1)), None)
+            hint = (f"did you mean {guess!r}?" if guess else
+                    "the keys deck-builder reads are in `deck-builder docs deck-md`")
+            issues.append(Issue("UNKNOWN_KEY", f"front matter key {key!r} does nothing; {hint}",
+                                severity="warning", file=name, line=1, field=str(key)))
     sv = meta.get("spec_version", SPEC_VERSION)
     if isinstance(sv, int) and sv > SPEC_VERSION:
         issues.append(Issue("SPEC_VERSION", f"spec_version {sv}; this engine supports {SPEC_VERSION}",
@@ -320,6 +333,8 @@ def parse(path: Path, row: dict[str, str] | None = None) -> tuple[Deck, list[Iss
 
     blocks: list[tuple[int, str, list[str]]] = []
     fence: str | None = None
+    ignored: tuple[int, str] | None = None  # the first line above the first slide heading, which no slide holds
+    comment = False  # inside an HTML comment above the first slide: an author's note, meant to be left out
     for n, ln in enumerate(body.splitlines(), start=offset + 1):
         fence = fence_state(fence, ln)
         m = None if fence else head.match(ln)
@@ -327,6 +342,14 @@ def parse(path: Path, row: dict[str, str] | None = None) -> tuple[Deck, list[Iss
             blocks.append((n, m.group(1).strip(), []))
         elif blocks:
             blocks[-1][2].append(ln)
+        elif comment or ln.strip().startswith("<!--"):
+            comment = "-->" not in ln
+        elif ln.strip() and ignored is None:
+            ignored = (n, ln.strip())
+    if ignored and blocks:  # with no slide at all, "no slides found" already says it
+        issues.append(Issue("IGNORED_TEXT", f"{ignored[1][:80]!r} is above the first slide heading, so it isn't "
+                            f"on any slide; a slide starts with '{'#' * level} '", severity="warning",
+                            file=name, line=ignored[0]))
 
     slides: list[Slide] = []
     for lineno, title, lines in blocks:

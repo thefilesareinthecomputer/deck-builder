@@ -418,7 +418,9 @@ def _check_slide(s: Slide, n: int, spec_layouts: dict[str, Any], prs_layouts: di
                           "line": s.where.line if s.where else None, "slide": n}
 
     if not s.layout:
-        out.append(Issue("UNKNOWN_LAYOUT", "no layout: and no default_layout in front matter", **at))
+        out.append(Issue("UNKNOWN_LAYOUT", "no layout: and no default_layout in front matter; add "
+                         "`default_layout: content` to the front matter, or `layout: <name>` on the line under "
+                         "this slide's heading (layout names: `deck-builder brand show <slug>`)", **at))
         return out
     ls = spec_layouts.get(s.layout)
     if ls is None:

@@ -2,6 +2,55 @@
 from conftest import cli_json, codes, write_deck
 
 
+def test_an_unknown_front_matter_key_warns_and_names_the_key_it_was_likely_meant_to_be(ws, capsys):
+    # A local model wrote `layout: content` in the front matter and got only "no default_layout".
+    deck = write_deck(ws, """
+        ---
+        spec_version: 1
+        layout: content
+        format: markdown
+        ---
+
+        ## Volume grew
+        layout: content
+
+        - Copy paper led
+    """)
+    code, out = cli_json(ws, "check", str(deck), capsys=capsys)
+    unknown = [i for i in out["issues"] if i["code"] == "UNKNOWN_KEY"]
+    assert [i["field"] for i in unknown] == ["layout", "format"]
+    assert all(i["severity"] == "warning" for i in unknown)
+    assert "did you mean 'default_layout'" in unknown[0]["message"]
+    assert "deck-builder docs deck-md" in unknown[1]["message"]
+
+
+def test_text_before_the_first_slide_heading_is_reported_not_dropped(ws, capsys):
+    deck = write_deck(ws, """
+        # Why teams run models locally
+
+        ## Volume grew
+        layout: content
+
+        - Copy paper led
+    """)
+    code, out = cli_json(ws, "check", str(deck), capsys=capsys)
+    ignored = [i for i in out["issues"] if i["code"] == "IGNORED_TEXT"]
+    assert len(ignored) == 1 and ignored[0]["line"] == 1 and ignored[0]["severity"] == "warning"
+    assert "'# Why teams run models locally'" in ignored[0]["message"] and "'## '" in ignored[0]["message"]
+
+
+def test_a_slide_with_no_layout_says_which_line_to_add(ws, capsys):
+    deck = write_deck(ws, """
+        ## Volume grew
+
+        - Copy paper led
+    """)
+    code, out = cli_json(ws, "check", str(deck), capsys=capsys)
+    assert code == 1
+    msg = next(i["message"] for i in out["issues"] if i["code"] == "UNKNOWN_LAYOUT")
+    assert "default_layout: content" in msg and "layout: <name>" in msg and "brand show" in msg
+
+
 def test_a_stray_heading_in_a_slide_is_a_parse_error(ws, capsys):
     deck = write_deck(ws, """
         ## Volume grew

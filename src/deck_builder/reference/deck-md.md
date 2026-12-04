@@ -37,6 +37,39 @@ Notes:                                 <- speaker notes to the end of the slide
 Source: the Q3 shipment ledger.
 ````
 
+The `<-` notes explain the example and are not part of the format; leave them out of a real deck.
+
+## A complete small deck
+
+Copy this and change the words. The first slide uses the `title` layout; the rest use `default_layout`.
+Layout and field names come from `deck-builder brand show <slug>`.
+
+````markdown
+---
+spec_version: 1
+brand: neutral
+title: Why teams run models locally
+default_layout: content
+---
+
+## Run models where your data lives
+layout: title
+subtitle: Why teams bring language models in-house
+
+## Your data never leaves
+
+- Prompts and documents stay on your machines
+- No vendor keeps a copy
+
+## Costs you can predict
+
+- Hardware is bought once
+- No per-token bills
+````
+
+Text above the first `##` heading is on no slide (`IGNORED_TEXT`), and a front matter key
+deck-builder doesn't read has no effect (`UNKNOWN_KEY`); `check` warns about both.
+
 ## How content maps to fields
 
 - The `##` heading fills the layout's `heading_field` (default `title`).

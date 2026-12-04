@@ -6,6 +6,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- `check` warns `UNKNOWN_KEY` for a front matter key deck-builder doesn't read, and names the key it was likely meant to be (`layout:` in the front matter suggests `default_layout`), and `IGNORED_TEXT` for text above the first slide heading, such as a `# Title` line, which no slide holds. Both used to be dropped without a word. An HTML comment above the first slide stays an author's note.
+- `docs deck-md` has a complete small deck to copy, with a `title` slide, and says the `<-` notes in its annotated example aren't part of the format.
+- A slide with no layout says which line to add: `default_layout: content` in the front matter, or `layout: <name>` under the heading.
+
 - `doctor` checks what an update leaves behind: an installed tool older than the clone it runs in (or than the agents' MCP server), agents `skills install` hasn't linked yet, and brand kits another version generated. Pygments is in its package list.
 - README: an Updating section with the steps for each machine after a new version, and how to upgrade a kit.
 - `CONTRIBUTING.md`, issue forms for bugs and feature requests, a pull request template, and `SECURITY.md`, which says how to report a vulnerability privately.

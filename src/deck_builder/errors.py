@@ -48,10 +48,25 @@ CODES: dict[str, tuple[str, str]] = {
         "Run `deck-builder inspect <template>` and correct template_layout or idx in tokens.yaml.",
     ),
     "UNKNOWN_LAYOUT": (
-        "A slide uses a layout name the brand doesn't define. A generated kit can lack a layout this "
+        "A slide has no layout (no `layout:` under its heading and no `default_layout:` in the front matter), "
+        "or uses a layout name the brand doesn't define. A generated kit can lack a layout this "
         "deck-builder has: one added since the kit was generated, or one outside its generate.layout_set.",
-        "Use a layout from `deck-builder brand show <slug>`. For a layout the message says the kit can get, ask "
-        "the brand owner before regenerating the kit with `deck-builder brand init <slug> --force`.",
+        "With no layout: add `default_layout: content` to the front matter, or `layout: <name>` on the line "
+        "under the slide's heading. Use a layout from `deck-builder brand show <slug>`. For a layout the message "
+        "says the kit can get, ask the brand owner before regenerating the kit with "
+        "`deck-builder brand init <slug> --force`.",
+    ),
+    "UNKNOWN_KEY": (
+        "The front matter sets a key deck-builder doesn't read, so it has no effect: often a slide setting "
+        "such as `layout:` written in the front matter, where the deck-wide form is `default_layout:`.",
+        "Use the key the message suggests, or a front matter key from `deck-builder docs deck-md`; remove it "
+        "if it was a note.",
+    ),
+    "IGNORED_TEXT": (
+        "Text above the first slide heading belongs to no slide, so it isn't in the deck: often a `# Title` "
+        "line written as the deck's title.",
+        "Start a slide with a `## ` heading (a title slide: `## <title>` with `layout: title`), put the deck "
+        "title in the front matter's `title:`, or delete the text.",
     ),
     "UNKNOWN_FIELD": (
         "A slide sets a field its layout doesn't have.",
