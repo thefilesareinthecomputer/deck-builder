@@ -69,6 +69,11 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - An unexpected error inside a command prints its traceback on stderr and exits 2 with an `error` that says it's a bug, so `--json` output stays one object and a crash doesn't look like exit 1, which means issues in the deck.
 - Agent-facing text: the MCP `inspect` and `render` descriptions match what they return, the validator agent's tool list no longer calls `check` read-only, `deck-onboard` lists doctor's `stale` status, doctor's kit fix points to the README's Updating section, and the `deck-builder` skill points to `--help` for every flag.
 
+### Dependencies
+
+- `pyyaml` 6.0.3 to 6.0.4. Tested by CI: the tests parse real front matter and brand files.
+- `ruff` 0.17.5 to 0.17.6 and `types-pyyaml` to 6.0.12.20261122 (development only), and `astral-sh/setup-uv` 10.3.3 to 10.4.0 in CI. Tested by CI.
+
 ## 0.2.0 - 2026-10-03
 
 ### Upgrading from 0.1.0
