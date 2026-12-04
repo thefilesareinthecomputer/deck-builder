@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## Unreleased
 
+### Changed
+
+- Work moves to `develop`, now the default branch. `main` changes only through a pull request, with CodeQL gating the merge, and neither branch can be force-pushed or deleted. Dependabot waits 7 days after a release before proposing it (security fixes excepted), groups minor and patch updates, and groups security fixes. CONTRIBUTING has a Branches section.
+
 ### Added
 
 - `check` warns `UNKNOWN_KEY` for a front matter key deck-builder doesn't read, and names the key it was likely meant to be (`layout:` in the front matter suggests `default_layout`), and `IGNORED_TEXT` for text above the first slide heading, such as a `# Title` line, which no slide holds. Both used to be dropped without a word. An HTML comment above the first slide stays an author's note.
