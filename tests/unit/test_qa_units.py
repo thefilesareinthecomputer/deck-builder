@@ -85,6 +85,18 @@ def test_auto_backend_prefers_libreoffice_over_unverified_powerpoint(monkeypatch
     assert backends.choose("auto") == "libreoffice"
 
 
+def test_a_silent_libreoffice_failure_names_its_exit_code_and_the_next_step(monkeypatch, tmp_path):
+    # Inside an agent's command sandbox LibreOffice exits 1 with no output at all.
+    monkeypatch.setattr(backends.tools, "soffice", lambda: "/usr/bin/soffice")
+    monkeypatch.setattr(backends.subprocess, "run",
+                        lambda *a, **k: subprocess.CompletedProcess(a[0], 1, "", ""))
+    with pytest.raises(EnvError) as err:
+        backends.libreoffice(tmp_path / "deck.pptx", tmp_path / "deck.pdf")
+    message = str(err.value)
+    assert "exit code 1" in message and "no output" in message
+    assert "sandbox" in message and "deck-builder render" in message
+
+
 def test_auto_backend_falls_back_to_powerpoint_without_libreoffice(monkeypatch):
     monkeypatch.setattr(backends.tools, "soffice", lambda: None)
     monkeypatch.setattr(backends.tools, "powerpoint", lambda: True)

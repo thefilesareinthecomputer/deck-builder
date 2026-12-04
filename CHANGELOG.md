@@ -51,6 +51,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Fixed
 
+- A render where LibreOffice fails without a word (as it does inside an agent's command sandbox) said only "LibreOffice didn't produce a PDF:". It now gives the exit code and the next step: build and check without `--render`, then run `deck-builder render` outside the sandbox.
 - Kits generated before 0.2.0 hold no record of what made them, so they never reported `KIT_STALE` and `doctor` called them current, although the 0.2.0 notes said they would. They now report it; adopted kits still never do.
 
 - `render --slides` with a number past the last slide, or below 1, used to report success with nothing rendered; it now refuses with the deck's slide count. A `dpi` outside 48 to 300 (the MCP tool's range) and a `contact_batch` under 1 are refused; `--dpi 0` used to fall back to the default silently, and `--dpi 5000` wrote blank images.

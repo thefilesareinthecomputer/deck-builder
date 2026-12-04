@@ -82,7 +82,14 @@ def libreoffice(pptx: Path, pdf: Path) -> None:
             raise EnvError(f"LibreOffice took longer than {LO_TIMEOUT}s; nothing was rendered") from e
         out = Path(tmp, pptx.stem + ".pdf")
         if not out.is_file():
-            raise EnvError(f"LibreOffice didn't produce a PDF: {proc.stderr.strip() or proc.stdout.strip()}")
+            said = proc.stderr.strip() or proc.stdout.strip()
+            if said:
+                raise EnvError(f"LibreOffice didn't produce a PDF (exit code {proc.returncode}): {said}")
+            # An agent's command sandbox (macOS Seatbelt) stops LibreOffice before it can say anything.
+            raise EnvError(f"LibreOffice didn't produce a PDF: exit code {proc.returncode} with no output. "
+                           "If this runs inside an agent's command sandbox, LibreOffice can't start there: "
+                           "build and check without --render, then run `deck-builder render <pptx>` outside "
+                           "the sandbox")
         shutil.copyfile(out, pdf)
 
 
