@@ -21,9 +21,9 @@
 <br>
 
 <p align="center">
-  <img src="docs/images/hero.png" width="100%" alt="Three slides from one deck in a dark brand kit with blue accents, fanned out on a dark panel. At the back, a table of ten work packages; in the middle, three changes for phase two on blue labels; in front and whole, a line chart of desks installed against the plan, titled Installs slipped in September, then caught up, with a takeaway band across the bottom.">
+  <img src="docs/images/hero.png" width="100%" alt="Three slides from the how-it-works example deck in a dark brand kit with blue accents, fanned out on a dark panel. At the back, four blue arrows for the steps write, check, build and render; in the middle, a bar chart of how much text each layout holds; in front and whole, a slide titled Every slide starts as a few lines of text, showing the complete deck.md source of a slide on a dark code panel, with a takeaway band that reads Each heading starts a slide, and the lines under it fill its fields.">
 </p>
-<p align="center"><sub>Slides from one deck in a dark brand kit. The chart is a native PowerPoint chart, and every word is still editable.</sub></p>
+<p align="center"><sub>Slides from <code>how-it-works</code>, the example deck every new workspace starts with, built in a dark brand kit. Every word, step and chart bar is still editable in PowerPoint.</sub></p>
 
 <br>
 
@@ -40,7 +40,7 @@ You write the content, and deck-builder puts it into your PowerPoint template, s
 
 ## Install
 
-You need Python 3.11 or later. Rendering also needs poppler and LibreOffice; `deck-builder doctor` tells you what's missing.
+You need Python 3.11 or later and [uv](https://docs.astral.sh/uv/) (or pipx, below). Rendering also needs poppler and LibreOffice; `deck-builder doctor` tells you what's missing.
 
 ```bash
 git clone https://github.com/thefilesareinthecomputer/deck-builder.git && cd deck-builder
@@ -48,17 +48,51 @@ uv tool install .                     # deck-builder on your PATH, for you and f
 deck-builder skills install --yes     # optional: the skills and agents in every Claude Code project
 ```
 
-`pipx install .` works without [uv](https://docs.astral.sh/uv/). To try it without installing, run `uv run deck-builder ...` in the clone. Use `--editable` if you're working on the engine.
+`pipx install .` works without uv. To try it without installing, run `uv run deck-builder ...` in the clone. Use `--editable` if you're working on the engine.
 
 ## Quick start
 
 ```bash
 deck-builder init --dir ~/decks       # a workspace: config, the neutral brand, two example decks
 cd ~/decks
-deck-builder check workspace/decks/quarterly-review --render
+deck-builder check workspace/decks/how-it-works --render
 ```
 
-This checks, builds and renders the example deck. The `.pptx` goes to `workspace/out/`, with slide images and a contact sheet in `workspace/out/quarterly-review.render/`. Flagged slides get a red border.
+This checks, builds and renders the example deck, a short tour of how deck-builder works. The `.pptx` goes to `workspace/out/`, with slide images and a contact sheet in `workspace/out/how-it-works.render/`. Flagged slides get a red border. Open the deck's `deck.md` beside the built file to see how each slide is written.
+
+## How to drive this repo's CLI
+
+Claude Code's agents usually run these commands for you, but every one works by hand. Run them from your workspace folder, the one `init` made, so `deck-builder` finds its `deck-builder.toml`. The one exception is `skills install`, which runs in the clone.
+
+| Command | What it does |
+|---|---|
+| `deck-builder init --dir <folder>` | Creates a workspace: config, the `neutral` brand and the example decks |
+| `deck-builder doctor` | Checks what's installed, such as LibreOffice and poppler for rendering |
+| `deck-builder check <deck> --render` | Checks a deck, then builds, renders and measures it. Without `--render`, only checks |
+| `deck-builder build <deck>` | Builds the `.pptx` into `workspace/out/` |
+| `deck-builder render <file.pptx>` | Renders any `.pptx` to slide images and a contact sheet |
+| `deck-builder convert <in> <out>` | Converts a deck between `.md`, `.xlsx` and `.csv` without losing anything |
+| `deck-builder import <file.pptx> <folder> --brand <slug>` | Turns an existing deck back into `deck.md` on one of your brands |
+| `deck-builder brand list` | Lists the brands by slug, the short name a deck's `brand:` line uses |
+| `deck-builder brand show <slug>` | Shows a brand's layouts, its fields and each field's budget: the most text that fits its box |
+| `deck-builder brand init <slug> --from brand.yaml` | Makes a brand kit from your colors, fonts and logo |
+| `deck-builder brand adopt <slug> --template <file.potx>` | Makes a brand kit from your team's existing template |
+| `deck-builder docs` | Lists the reference topics; `deck-builder docs deck-md` prints the deck format |
+| `deck-builder explain <CODE>` | Gives the cause and fix for an issue code |
+
+The rest are for less common jobs: `brand check`, `brand copy` and `brand add-asset` for kits, `inspect` and `assets` to look inside a template, deck or kit, `fix-text` for invisible characters, `schema` for the JSON Schemas, and `skills` and `mcp` for Claude Code. `deck-builder --help` lists every command, and `deck-builder <command> --help` gives each one's arguments and flags.
+
+**Reading the output.** Each problem prints on its own line with its severity, issue code, file and line, slide and field, and what's wrong. A last line sums up, and names the `explain` command for the fix:
+
+```
+error BUDGET_CHARS deck.md:6 slide 1 title: 79 chars, budget 42
+for the fix: deck-builder explain BUDGET_CHARS
+failed check deck.md: 1 slide, 1 error, 0 warnings
+```
+
+Errors stop the build; warnings don't. With `--render`, the summary also names the slides to look at, and the contact sheet in `workspace/out/<deck>.render/` gives each one a red border. [docs/issue-codes.md](docs/issue-codes.md) lists every issue code.
+
+**Exit codes.** `0` means success, `1` means issues to fix in the deck, and `2` means a usage or setup problem, such as a deck that isn't there. Every command except `mcp` takes `--json` and then prints one JSON object instead, with `ok` and an `issues` list, for scripts.
 
 ## Write a deck
 
@@ -169,22 +203,6 @@ Kits are found through `brand_paths` in `deck-builder.toml`, so they can live in
 deck-builder ships skills and agents for Claude Code. Describe the deck from a brief or a folder of notes: the agents draft the storyline with you, build the deck and proofread the render before you see it. The brand skill sets up a kit from your colors, fonts and logo.
 
 The agents can't run shell commands. They reach the engine only through its MCP server (`deck-builder mcp`), whose tools stay inside the workspace.
-
-## Commands
-
-`deck-builder --help` lists every command. The ones you'll use most:
-
-| Command | Does |
-|---|---|
-| `init`, `doctor` | Create a workspace; check what's installed |
-| `check <deck> [--render]` | Check a deck; with `--render`, also build, render and measure it |
-| `build <deck>` | Build the `.pptx` |
-| `convert <in> <out>` | Convert between `.md`, `.xlsx` and `.csv` |
-| `import <pptx> <out>` | Turn an existing deck back into `deck.md` |
-| `brand list`, `brand show`, `brand init`, `brand adopt` | Find, read and make brand kits |
-| `docs [topic]`, `explain <CODE>` | Reference topics and issue-code fixes |
-
-Every command takes `--json`. Exit codes: 0 success, 1 issues to fix, 2 usage or setup problem. [docs/issue-codes.md](docs/issue-codes.md) lists every issue code.
 
 ## Principles
 

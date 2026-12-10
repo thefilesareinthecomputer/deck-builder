@@ -63,4 +63,6 @@ The rules it draws on are in `docs design` and `docs voice`.
 - Nothing is too small or too faint to read for someone with low vision: text on a photo, light text
   on a tint, a chart label on a dark bar. `check` and `brand check` warnings on contrast, color
   blindness and size (`LOW_CONTRAST`, `CVD_CONFUSABLE`, `TYPE_SMALL`, `COLOR_ONLY`, `MISSING_ALT`,
-  `TITLE_DUPLICATE`) are findings, at least major.
+  `TITLE_DUPLICATE`) are findings, at least major, when the deck's content causes them. When the
+  brand kit causes them (`brand check` reports them for the kit itself), they're brand problems for
+  the user, listed apart from the findings, and they don't hold back a PASS.

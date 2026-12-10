@@ -101,9 +101,9 @@ def rows(csv: Path) -> list[dict]:
     return [dict(zip(head, ln.split(","), strict=True)) for ln in lines[1:] if ln]
 
 
-def test_round_trip_quarterly_review(project, capsys):
-    a, b = round_trip(project, capsys, project / "workspace" / "decks" / "quarterly-review" / "deck.md", None,
-                      "neutral", "quarterly-review")
+def test_round_trip_how_it_works(project, capsys):
+    a, b = round_trip(project, capsys, project / "workspace" / "decks" / "how-it-works" / "deck.md", None,
+                      "neutral", "how-it-works")
     assert a == b
 
 
@@ -480,9 +480,9 @@ def test_a_template_theme_cant_read_local_files_through_xml_entities(tmp_path):
 
     from deck_builder.brand.inspect import theme
 
-    secret = tmp_path / "secret.txt"
-    secret.write_text("TOPSECRET")
-    xml = (f'<?xml version="1.0"?><!DOCTYPE a:theme [<!ENTITY x SYSTEM "file://{secret}">]>'
+    canary = tmp_path / "canary.txt"  # a local file the entity must not reach
+    canary.write_text("CANARY")
+    xml = (f'<?xml version="1.0"?><!DOCTYPE a:theme [<!ENTITY x SYSTEM "file://{canary}">]>'
            '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements>'
            '<a:clrScheme name="x"><a:dk1><a:srgbClr val="&x;"/></a:dk1></a:clrScheme></a:themeElements></a:theme>')
     pptx = tmp_path / "evil.pptx"

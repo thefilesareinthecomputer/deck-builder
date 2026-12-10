@@ -119,6 +119,12 @@ def test_human_output_is_one_summary_line(ws, capsys):
     assert out == ["ok check deck.md: 7 slides, 0 errors, 0 warnings"]
 
 
+def test_counts_of_one_read_singular():
+    from deck_builder.commands import _count
+
+    assert [_count(1, "slide"), _count(0, "slide"), _count(2, "error")] == ["1 slide", "0 slides", "2 errors"]
+
+
 @pytest.mark.parametrize("body, expected", [
     ("## A\nlayout: nope\n", "UNKNOWN_LAYOUT"),
     ("## A\nlayout: title\nmood: sunny\n", "UNKNOWN_FIELD"),

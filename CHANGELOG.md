@@ -6,7 +6,15 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
+- The example deck `init` puts in a new workspace is now `how-it-works`, a 14-slide tour of deck-builder itself: how a deck is written, what `check` does, how brands work and how Claude Code helps. It uses the same layouts as the `quarterly-review` example it replaces, so its `deck.md` still shows each one. Workspaces that already have `quarterly-review` keep it; the next `init` adds `how-it-works` beside it.
+- `docs workflow` opens with one map of where everything lives, every path starting `workspace/` from the folder holding `deck-builder.toml`: the inputs the user supplies, the files agents stage before a build (`deck.md`, data, `outline.md`, `storyboard.md`, drafts, `workspace/scratch/<deck>/` and `workspace/scratch/brand-<slug>/`), and what the engine writes. AGENTS.md, the skills, the agents and `docs agents` point to it, and say that the main agent copies the user's images and brand files into the workspace, since the subagents write text files only.
+- The agent instructions agree with each other: one loop cap everywhere (`check` at most twice, nothing fixed after the second run), one rule for a layout the brand lacks (the closest layout, said in the report), a validator rewrite of the user's own line goes to the user first, kit-caused contrast warnings no longer force a send-back, the adopt path names who renames `tokens.yaml` keys, and the re-brand steps keep engine output out of a deck's `source/` folder.
+- `--help` says where things land: the top level has a start-here block, the exit codes and the workspace layout; `check --render`, `build`, `render`, `init --dir`, `fix-text` (in place) and `brand --force` (backup first) state their output paths, and `brand` names what each action needs. The MCP `import` tool no longer reads as writing into `workspace/out/`, and the MCP refusals say what to do instead.
 - Work moves to `develop`, now the default branch. `main` changes only through a pull request, with CodeQL gating the merge, and neither branch can be force-pushed or deleted. Dependabot waits 7 days after a release before proposing it (security fixes excepted), groups minor and patch updates, and groups security fixes. CONTRIBUTING has a Branches section.
+
+### Fixed
+
+- Summaries say `1 slide`, not `1 slides`, in `check`, `build`, `convert`, `import`, `check --trim` and the `render --slides` refusal.
 
 ### Added
 

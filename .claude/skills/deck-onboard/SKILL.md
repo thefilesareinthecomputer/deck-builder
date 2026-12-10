@@ -52,12 +52,14 @@ allow it. `scripts/probe_powerpoint.sh <deck.pptx>` runs the full check of that 
 uv run deck-builder init
 ```
 
-This creates `workspace/` (brands, decks, output; all gitignored), `deck-builder.toml`, the neutral
+This creates `workspace/` (`brands/`, `decks/`, `out/` and `.cache/`; all gitignored), `deck-builder.toml`, the neutral
 example brand and two example decks in `workspace/decks/`. Running it again changes nothing.
 
 To keep their decks in a folder outside the clone, run `uv run deck-builder init --dir <path>`
 from the clone (it creates the folder if needed). Then work from that folder with
-`uv run --project <clone> deck-builder ...`; the CLI finds that folder's `deck-builder.toml`.
+`uv run --project <clone> deck-builder ...`; the CLI finds that folder's `deck-builder.toml`. Either
+way, every path from here on starts `workspace/` and is relative to the folder holding
+`deck-builder.toml`.
 
 Then install the CLI on their PATH, with their OK: `uv tool install <clone>` (the most common
 setup; `--editable` only for someone changing the engine). Without uv, use `pipx install <clone>`,
@@ -88,14 +90,17 @@ Build and render the example deck. If they set up their own brand, change `brand
 the deck's front matter to their slug first.
 
 ```
-uv run deck-builder check workspace/decks/quarterly-review/deck.md --render
+uv run deck-builder check workspace/decks/how-it-works/deck.md --render
 ```
 
-That builds `workspace/out/quarterly-review.pptx`, renders it, and writes the slide PNGs and a
-contact sheet to `workspace/out/quarterly-review.render/`. Open `contact-01.png` with them and say
-what they're looking at, then point them at the `.pptx` to open in PowerPoint or Keynote.
+That builds `workspace/out/how-it-works.pptx`, renders it, and writes the slide PNGs and a
+contact sheet to `workspace/out/how-it-works.render/`. Open `contact-01.png` with them and say
+what they're looking at, then point them at the `.pptx` to open in PowerPoint or Keynote. When
+`doctor` showed no render backend, run `uv run deck-builder build workspace/decks/how-it-works` instead,
+which builds the same `.pptx` without the slide images, and say renders wait on LibreOffice and poppler.
 `workspace/decks/bulk-outreach/` is the one-deck-per-row example; its `deck.md` names the command.
-Then show the workflow for their own decks: `uv run deck-builder docs workflow`.
+Then show the workflow for their own decks: `uv run deck-builder docs workflow`, which starts with the
+map of where their source files, drafts and built decks live.
 
 ## 5. Optional: use from other repos
 

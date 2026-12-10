@@ -5,7 +5,7 @@ description: >-
   theme color slots, fonts, logos, icons, the layout set, voice and lint rules - by writing
   brand.yaml and running the deck-builder brand commands. Use when setting up a new brand or
   client template, adopting an existing .potx or .pptx, adding a layout, changing colors or
-  fonts, sourcing icons, tuning budgets after a test render, or polishing a generated template
+  fonts, adding the user's icons, tuning budgets after a test render, or polishing a generated template
   in PowerPoint. Also runs as the brand step of onboarding. Not for writing slide content.
 license: MIT
 ---
@@ -27,7 +27,7 @@ writing either file yourself; the `deck-brand-agent` reads them on its own when 
 
 | Path | When | Commands |
 |---|---|---|
-| Adopt | They have a template (`.potx` or `.pptx`) | `brand adopt <slug> --template FILE`, then `inspect FILE` to read each layout's placeholder types, rename the generated layout keys and fields in `tokens.yaml` to what they're for, and fill in `brand.yaml` |
+| Adopt | They have a template (`.potx` or `.pptx`) | `brand adopt <slug> --template FILE`; the `deck-brand-agent` fills in `brand.yaml` and proposes names for the generated layout keys and fields from `inspect FILE`, and you rename them in `tokens.yaml` once the user agrees |
 | Starter | They want something working now | A minimal `brand.yaml` (palette, fonts, logo), `brand init <slug> --from brand.yaml` |
 | Full | They want the whole kit | Work through every section below, then `brand init` and the PowerPoint polish |
 
@@ -39,7 +39,7 @@ Ask one topic at a time and show what you'll write before writing it.
   deck (`brand adopt` reads its theme), colors the user pastes. Name colors by role (`primary`,
   `accent`, `ink`, `surface`), not by hue.
 - **Theme slots.** Map `dk1`, `lt1`, `dk2`, `lt2`, `accent1` to `accent6`, `hlink`, `folHlink` to
-  palette names. Don't judge contrast by eye: `brand_check` reports `LOW_CONTRAST` for any pair
+  palette names. Don't judge contrast by eye: `brand check` reports `LOW_CONTRAST` for any pair
   under the WCAG 2.2 threshold once the kit exists. After a color change, pass on each one it
   reports as it reports it, with the ratio, rather than summarizing them.
 - **Fonts.** A heading and a body family, each with a fallback that ships with Office. Ask whether
@@ -63,10 +63,12 @@ Once the decisions are made, hand the mechanical work to the `deck-brand-agent` 
 slug, the decisions, and the paths of the brand guide, template, logos and icons. It writes
 `brand.yaml`, generates or adopts the kit, checks it, test-renders it and returns proposed
 budgets and questions. Relay the questions, get the user's answers, and send them to the same
-agent with SendMessage if needed.
+agent with SendMessage once; whatever is still open after that goes to the user.
 It has no shell and runs the engine through nine MCP tools, which read only inside the workspace and
 the `brand_paths` folders (the full map is `deck-builder docs agents`): copy the user's guide,
-template, logos and icons into a scratch folder in the workspace first, and give it those paths.
+template, logos and icons into `workspace/scratch/brand-<slug>/` first (paths are relative to the
+folder holding `deck-builder.toml`; the map of every folder is `deck-builder docs workflow`), and give
+it those paths.
 The commands it runs, for doing it here instead:
 
 Run the CLI as `uv run deck-builder` inside the deck-builder clone, or `deck-builder` where it's
@@ -79,10 +81,12 @@ db brand show <slug>                      # what a deck writer will see
 db check <test deck> --render --json      # build, render, measure
 ```
 
-For a new kit, write the user's `brand.yaml` somewhere outside the kit first (the workspace's
-`decks/` or a scratch folder), then `brand init` copies it and its assets into
-`workspace/brands/<slug>/`. To change an existing kit (a color, a font), edit the kit's own
-`brand.yaml` and run `brand init <slug> --force` with no `--from`; nothing needs copying. The backup
+For a new kit, write the user's `brand.yaml` in `workspace/scratch/brand-<slug>/`, beside the copied
+logos and icons, then `brand init` copies it and its assets into `workspace/brands/<slug>/`. A change
+to `voice:` or `lint:` in the kit's own `brand.yaml` takes effect on the next command, with no
+regenerating. To change what the template is made from (a color, a font, the layout set), you edit
+the kit's own `brand.yaml` here, bump its `version`, and regenerate: `brand init <slug> --force` with
+no `--from`; nothing needs copying. The backup
 it takes holds your edited `brand.yaml`, so tell the user each value you changed, old and new. A kit
 change reaches every deck on that kit, so when other decks use it and the user means one deck,
 `brand copy` it first and point that deck at the copy. `brand init --force` regenerates `template.potx` and `tokens.yaml` from scratch, replacing tuned
@@ -96,8 +100,8 @@ text fields to their budgets, run `check --render`, and propose tighter or loose
 from the `OVERFLOW_MEASURED` results. Change `tokens.yaml` only after the user agrees, then render the
 test deck once more and report any remaining overflow to the user.
 
-Fonts: `MISSING_FONT` means the brand font isn't installed on the machine that rendered. Install it
-before tuning budgets, since budgets measured with a substitute font are wrong.
+Fonts: `MISSING_FONT` means the brand font isn't installed on the machine that rendered. Ask the user
+to install it before tuning budgets, since budgets measured with a substitute font are wrong.
 
 ## Polishing in PowerPoint
 
@@ -106,4 +110,7 @@ A generated template is clean but plain. For a premium look, the user edits it i
 `db brand check <slug>`; if layouts or placeholders moved, `db inspect <template> --yaml` shows
 the new mapping to fold into `tokens.yaml`.
 
-Bump `version` in `brand.yaml` whenever a change affects output.
+Bump `version` in `brand.yaml` whenever a change affects output, before you regenerate.
+
+When the agent's report ends with a `Storyteller:` line, the user wants a sample deck: the
+`deck-builder` skill runs the storyteller and then the build.
