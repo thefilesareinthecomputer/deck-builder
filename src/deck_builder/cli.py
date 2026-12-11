@@ -16,6 +16,24 @@ from deck_builder.errors import EXIT_ENV, EnvError, Result
 
 Handler = Callable[[argparse.Namespace], Result]
 
+EPILOG = """\
+start here:
+  deck-builder init                  set up this folder: deck-builder.toml, a neutral
+                                     brand and example decks under workspace/
+  deck-builder check workspace/decks/how-it-works --render
+                                     check, build and render the example deck
+  deck-builder docs workflow         the steps, and where every input and output lives
+
+Run the CLI from the folder holding deck-builder.toml: the paths here and in the
+docs are relative to it, and paths you type are read from where you run. Decks live
+in workspace/decks/<deck>/, brand kits in workspace/brands/<slug>/, and built decks
+and renders in workspace/out/.
+
+--config goes before the command: deck-builder --config <file> <command>.
+Every command but mcp takes --json for one JSON object on stdout.
+Exit codes: 0 success, 1 issues to fix in the content, 2 usage or setup problem.
+"""
+
 
 def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     """Every subcommand and its handler. The MCP server parses tool calls with this same parser."""
@@ -24,6 +42,8 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     ap = argparse.ArgumentParser(
         prog="deck-builder",
         description="Build branded, editable PowerPoint decks from markdown or spreadsheets.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=EPILOG,
     )
     ap.add_argument("--version", action="version", version=f"deck-builder {__version__}")
     ap.add_argument("--config", help="config file (default: nearest deck-builder.toml)")
@@ -42,22 +62,27 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p.add_argument("code", help="an issue code from a check or build, e.g. BUDGET_CHARS")
 
     p = add("init", "create the workspace, config, neutral example brand and example decks", commands.init_cmd)
-    p.add_argument("--dir", help="where to write deck-builder.toml (default: the current directory)")
+    p.add_argument("--dir", help="the folder to set up, created if missing: deck-builder.toml and workspace/ "
+                                 "(brands, decks, out) go in it (default: the current directory)")
     p = add("doctor", "check dependencies, render backends and permissions", commands.doctor_cmd)
     p.add_argument("--powerpoint", action="store_true",
                    help="also test PowerPoint automation (launches PowerPoint; the first run shows a macOS prompt)")
     p = add("brand", "list, show, check, init or adopt brand kits, or add a logo or icon", commands.brand_cmd)
     p.add_argument("action", choices=["list", "show", "check", "init", "adopt", "add-asset", "copy"],
-                   help="list brands; show one's layouts and budgets; check a kit; init a kit from brand.yaml; "
-                        "adopt a template; add-asset to copy a logo or icon in; copy a kit to a new slug")
+                   help="list brands; show one's layouts and budgets; check a kit; init a kit from brand.yaml "
+                        "(needs --from, or --force alone to regenerate an existing kit); adopt a template (needs "
+                        "--template); add-asset to copy a logo or icon in (needs the file and --as); copy a kit "
+                        "to a new slug (needs the new slug)")
     p.add_argument("slug", nargs="?", help="the brand's slug, e.g. neutral (every action but list)")
     p.add_argument("file", nargs="?", help="add-asset: the PNG to copy into the kit; copy: the new slug")
     p.add_argument("--as", dest="as_", metavar="KIND/ID", help="add-asset: logo/<id> or icon/<id>")
     p.add_argument("--from", dest="from_", metavar="BRAND_YAML", help="init: the brand.yaml to generate from")
     p.add_argument("--template", help="adopt: the .potx or .pptx to wrap")
-    p.add_argument("--out", help="folder to create the kit in (default: the first brand_paths entry)")
+    p.add_argument("--out", help="folder to create the kit in (default: the first brand_paths entry in "
+                                 "deck-builder.toml, workspace/brands)")
     p.add_argument("--force", action="store_true",
-                   help="replace the generated files of an existing kit, or an existing asset")
+                   help="replace the generated files of an existing kit, or an existing asset; the whole kit is "
+                        "copied to <kit>/backups/<time>/ first")
     p = add("inspect", "list a template's layouts and placeholders, or the words on every slide of any .pptx",
             commands.inspect_cmd)
     p.add_argument("template", help="a .potx or .pptx")
@@ -75,7 +100,8 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p = add("check", "validate a deck; with --render, also build, render and measure it", commands.check)
     p.add_argument("deck", help=deck_help)
     p.add_argument("--brand", help="brand slug (overrides the deck's brand:)")
-    p.add_argument("--render", action="store_true", help="also build, render and measure")
+    p.add_argument("--render", action="store_true", help="also build, render and measure: the .pptx goes where "
+                   "build puts it, and the PDF, slide PNGs and contact sheets into <name>.render/ beside it")
     p.add_argument("--trim", action="store_true", help="list the text budget issues as one row per field, most "
                    "over first: trim (doesn't fit its box) or fits (over a rough count only)")
     p.add_argument("--backend", choices=["auto", "powerpoint", "libreoffice"], default=None,
@@ -85,10 +111,14 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p = add("build", "build a deck into a .pptx", commands.build)
     p.add_argument("deck", help=deck_help)
     p.add_argument("--brand", help="brand slug (overrides the deck's brand:)")
-    p.add_argument("-o", "--output", help="the .pptx to write, or a folder to write it in; with --data, a folder "
-                                          "(default: <workspace>/out/)")
+    p.add_argument("-o", "--output", help="the .pptx to write, or an existing folder to write it in; with --data, "
+                                          "a folder "
+                                          "(default: workspace/out/<deck>.pptx, named after the deck's folder, or its "
+                                          "file name when that isn't deck.md, deck.xlsx or deck.csv; front matter "
+                                          "output: changes it; with --data, workspace/out/<deck>/)")
     p.add_argument("--data", help="bulk mode: one deck per row of this csv or xlsx")
-    p.add_argument("--name", help="bulk mode file name pattern, e.g. '{{client}}.pptx'")
+    p.add_argument("--name", help="with --data: the file name pattern, e.g. '{{client}}.pptx' (default "
+                                  "'{{_row}}.pptx': 001.pptx, 002.pptx ...)")
     p.add_argument("--force", action="store_true",
                    help="replace the output even if it was hand-edited after a previous build")
     p = add("convert", "convert a deck between .md, .xlsx and .csv, losing nothing", commands.convert_cmd)
@@ -98,25 +128,29 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p = add("import", "turn an existing .pptx back into deck.md, its images and a report of what needs a decision",
             commands.import_cmd)
     p.add_argument("pptx", help="the .pptx to import; it's treated as untrusted")
-    p.add_argument("out", help="the folder to write deck.md, assets/ and import-report.md into")
+    p.add_argument("out", help="the deck folder to write deck.md, assets/ and import-report.md into, usually a "
+                               "new one such as workspace/decks/<deck>")
     which = p.add_mutually_exclusive_group(required=True)
     which.add_argument("--brand", help="map the slides onto this existing brand kit (also how a deck is re-branded)")
     which.add_argument("--adopt", metavar="SLUG",
-                       help="make a new kit from the file's own masters and layouts, then map onto it")
+                       help="make a new kit from the file's own masters and layouts, in the first brand_paths "
+                            "folder, then map onto it")
     p.add_argument("--force", action="store_true", help="replace an existing deck.md, or an adopted kit's files")
     p = add("fix-text", "replace no-break spaces, zero-width and other invisible characters, and private-use "
-            "glyphs in a text file (INVISIBLE_CHAR)", commands.fix_text_cmd)
+            "glyphs in a text file, rewriting it in place (INVISIBLE_CHAR)", commands.fix_text_cmd)
     p.add_argument("file", help="a deck.md or deck.csv file, the folder holding it, or any UTF-8 text file such "
                                 "as a draft")
-    p = add("render", "render a .pptx to PDF, slide PNGs and contact sheets; flags slides to look at",
-            commands.render_cmd)
+    p = add("render", "render a .pptx to a PDF, slide PNGs and contact sheets in <name>.render/ beside it; flags "
+            "slides to look at", commands.render_cmd)
     p.add_argument("pptx", help="a built .pptx (to build and render a deck in one step: check --render)")
     p.add_argument("--backend", choices=["auto", "powerpoint", "libreoffice"], default=None,
                    help="default from config: auto prefers LibreOffice, then PowerPoint")
     p.add_argument("--slides", help="only these slide numbers, comma-separated")
-    p.add_argument("--dpi", type=int, help="PNG resolution (default from config, 96)")
+    p.add_argument("--dpi", type=int, help="PNG resolution, 48 to 300 (default from config, 96)")
     sub.add_parser("mcp", help="serve the engine as MCP tools over stdio, confined to the workspace (for agents)",
-                   description="serve the engine as MCP tools over stdio, confined to the workspace (for agents)")
+                   description="serve the engine as MCP tools over stdio, confined to the workspace, for agents with "
+                               "no shell. An agent client starts it and talks over stdin and stdout, so run by hand "
+                               "it waits for input. Run it from the folder holding deck-builder.toml.")
     p = add("schema", "print a JSON Schema", commands.schema_cmd)
     p.add_argument("name", choices=["brand", "tokens", "manifest"],
                    help="brand.yaml, tokens.yaml, or a build's manifest.json")

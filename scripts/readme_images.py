@@ -1,10 +1,12 @@
 """Regenerate the README images from the demo-brand fixtures: `uv run python scripts/readme_images.py`.
 
 Generates three dark kits from the Cubicle 9 demo brand (its fonts and layouts, a dark palette each), renders
-slides from its review deck and the showcase deck in them with LibreOffice at twice the default resolution, and
-writes docs/images/hero.png (three review slides in the blue kit, fanned) and docs/images/brands.png (the
-showcase's chart slide, the README example's third slide, in the three kits, fanned), each on a dark panel.
-Run it after any change to the generator, the layouts or the renderer, and commit the images with that change.
+slides from the how-it-works example deck and the showcase deck in them with LibreOffice at twice the default
+resolution, and writes docs/images/hero.png (three how-it-works slides in the blue kit, fanned) and
+docs/images/brands.png (the showcase's chart slide, the README example's third slide, in the three kits, fanned),
+each on a dark panel. With the default --out it also copies brands.png into the how-it-works deck's assets, since
+that deck shows it. Run it after any change to the generator, the layouts, the renderer or the how-it-works deck,
+and commit the images with that change.
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ from deck_builder.cli import main as cli
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURES = REPO / "tests" / "fixtures" / "demo-brands"
+DEFAULT_OUT = REPO / "docs" / "images"
 BASE = "cubicle-nine"  # the demo brand the dark kits take their fonts, layouts and assets from
 # The dark kits' palettes: one neutral near-black ground with a standard accent each. Text on a primary-color
 # fill takes the background color, so each primary is light enough for dark text, and a light gray accent keeps
@@ -34,7 +37,8 @@ DARK = {
 }
 BRANDS = ("dark-mono", "dark-teal", "dark-blue")  # brands.png back to front, the hero's kit in front
 CHART = 4  # the showcase's chart slide
-HERO = (11, 13, 5)  # review-deck slides in the blue kit, back to front: a table, three changes, a line chart
+EXAMPLE = REPO / "src" / "deck_builder" / "data" / "decks" / "how-it-works"
+HERO = (5, 7, 4)  # how-it-works slides in the blue kit, back to front: four steps, a bar chart, a deck.md slide
 PANEL = ("161B22", "0D1117")  # the panel's gradient, top to bottom
 DPI = "192"
 RATIO = 9 / 16  # slide height over width
@@ -58,7 +62,9 @@ def dark_kit(slug: str, tmp: Path) -> Path:
     brand["fonts"]["body"] = dict(brand["fonts"]["heading"])
     brand["icons"]["default_color"] = "primary"
     brand["generate"].pop("logo_on_master", None)  # the logos are drawn for a light background
-    brand["generate"]["code"] = {"theme": "dark"}
+    # code: the default light theme sets code on the surface color, which is the dark one in these kits; the dark
+    # theme would set it on the ink color, which here is near-white
+    brand["generate"].pop("code", None)
     (folder / "brand.yaml").write_text(yaml.safe_dump(brand, sort_keys=False))
     return folder / "brand.yaml"
 
@@ -111,8 +117,8 @@ def fan(slides: list[Path], out: Path, width: int = 1500, step: tuple[int, int] 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--out", default=str(REPO / "docs" / "images"), help="folder for the images")
-    out = Path(ap.parse_args().out)
+    ap.add_argument("--out", default=str(DEFAULT_OUT), help="folder for the images")
+    out = Path(ap.parse_args().out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         config = str(Path(tmp, "deck-builder.toml"))
@@ -138,13 +144,17 @@ def main() -> None:
             run("--config", config, "render", str(built / f"{slug}.pptx"), "--slides", str(CHART),
                 "--backend", "libreoffice", "--dpi", DPI)
         fan([built / f"{slug}.render" / f"slide-{CHART:02d}.png" for slug in BRANDS], out / "brands.png")
-        review = built / "review.pptx"
-        run("--config", config, "build", str(FIXTURES / "decks" / BASE / "review" / "deck.md"), "--brand", BRANDS[-1],
-            "-o", str(review))
-        run("--config", config, "render", str(review), "--slides", ",".join(map(str, HERO)),
+        example = built / "how-it-works.pptx"
+        run("--config", config, "build", str(Path(tmp, "workspace", "decks", EXAMPLE.name, "deck.md")),
+            "--brand", BRANDS[-1], "-o", str(example))
+        run("--config", config, "render", str(example), "--slides", ",".join(map(str, HERO)),
             "--backend", "libreoffice", "--dpi", DPI)
-        fan([built / "review.render" / f"slide-{n:02d}.png" for n in HERO], out / "hero.png")
-    print(f"wrote {out / 'hero.png'} and {out / 'brands.png'}")
+        fan([built / "how-it-works.render" / f"slide-{n:02d}.png" for n in HERO], out / "hero.png")
+    wrote = [out / "hero.png", out / "brands.png"]
+    if out == DEFAULT_OUT:
+        shutil.copyfile(out / "brands.png", EXAMPLE / "assets" / "brands.png")
+        wrote.append(EXAMPLE / "assets" / "brands.png")
+    print("wrote " + ", ".join(str(p) for p in wrote))
 
 
 if __name__ == "__main__":

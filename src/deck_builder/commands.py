@@ -69,10 +69,14 @@ def _cfg(args: argparse.Namespace) -> cfgmod.Config:
     return cfgmod.load(getattr(args, "config", None))
 
 
+def _count(n: int, noun: str) -> str:
+    """`1 slide`, `2 slides`: a count and its noun, plural unless the count is one."""
+    return f"{n} {noun}{'s' * (n != 1)}"
+
+
 def _tally(r: Result) -> str:
     errs = sum(1 for i in r.issues if i.severity == "error")
-    warns = len(r.issues) - errs
-    return f"{errs} error{'s' * (errs != 1)}, {warns} warning{'s' * (warns != 1)}"
+    return f"{_count(errs, 'error')}, {_count(len(r.issues) - errs, 'warning')}"
 
 
 def docs_cmd(args: argparse.Namespace) -> Result:
@@ -544,7 +548,7 @@ def convert_cmd(args: argparse.Namespace) -> Result:
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_bytes(blob)
     r.data["slides"] = len(deck.slides)
-    r.summary = f"ok convert {src.name} -> {dst}: {len(deck.slides)} slides"
+    r.summary = f"ok convert {src.name} -> {dst}: {_count(len(deck.slides), 'slide')}"
     return r
 
 
@@ -725,7 +729,7 @@ def import_cmd(args: argparse.Namespace) -> Result:
     r.data.update({"output": str(deck_md), "report": str(report), "brand": brand.slug, "slides": len(imp.reports),
                    "images": len(imp.assets), "unplaced": unplaced, "dropped": dropped,
                    "layouts": [{"slide": x.n, "layout": x.layout, "match": x.match} for x in imp.reports]})
-    r.summary = (f"{'ok' if r.ok else 'failed'} import {src.name}: {len(imp.reports)} slides into {deck_md}, "
+    r.summary = (f"{'ok' if r.ok else 'failed'} import {src.name}: {_count(len(imp.reports), 'slide')} into {deck_md}, "
                  f"{len(imp.assets)} images, {unplaced} unplaced, {dropped} dropped formatting; read {report.name}")
     return r
 
@@ -847,7 +851,7 @@ def check(args: argparse.Namespace) -> Result:
         deck, brand = _validated(path, cfg, r, args.brand)
         if deck is not None and brand is not None:
             r.data.update(_furniture(deck, brand))
-        r.summary = (f"{'ok' if r.ok else 'failed'} check {path.name}: {r.data['slides']} slides, {_tally(r)}"
+        r.summary = (f"{'ok' if r.ok else 'failed'} check {path.name}: {_count(r.data['slides'], 'slide')}, {_tally(r)}"
                      f"{_numbers_said(r)}")
         if getattr(args, "trim", False):
             _trim(r, path)
@@ -861,7 +865,7 @@ def check(args: argparse.Namespace) -> Result:
         _merge_flagged_slides(r, build_flags)
         flagged = ", ".join(str(f["slide"]) for f in r.data.get("flagged_slides", [])) or "none"
         hidden = ", ".join(str(n) for n in r.data.get("hidden_slides", [])) or "none"
-        r.summary = (f"{'ok' if r.ok else 'failed'} check --render {path.name}: {r.data['slides']} slides, "
+        r.summary = (f"{'ok' if r.ok else 'failed'} check --render {path.name}: {_count(r.data['slides'], 'slide')}, "
                      f"flagged {flagged}, hidden {hidden}, {_tally(r)}{_numbers_said(r)}")
     else:
         r.summary = f"failed check --render {path.name}: nothing was built or rendered, {_tally(r)}"
@@ -893,7 +897,8 @@ def _trim(r: Result, path: Path) -> None:
     trim = [x for x in found if x["verdict"] == "trim"]
     lines = [f"{x['verdict']:<5} slide {x['slide']} {x['field']}: {x['over']}% over ({'; '.join(x['by'])}) "
              f"{x['title'][:50]!r}" for x in found]
-    lines.append(f"{len(trim)} field{'s' * (len(trim) != 1)} on {len({x['slide'] for x in trim})} slides need "
+    lines.append(f"{_count(len(trim), 'field')} on {_count(len({x['slide'] for x in trim}), 'slide')} "
+                 f"need{'s' * (len(trim) == 1)} "
                  f"trimming or a roomier layout; {len(found) - len(trim)} more are over a rough count but fit "
                  "their box")
     r.summary = "\n".join([*lines, r.summary])
@@ -984,7 +989,7 @@ def build(args: argparse.Namespace) -> Result:
         done = _build_one(path, cfg, args, out, None, r)
         if done:
             r.data.update(done)
-            r.summary = (f"{'ok' if r.ok else 'failed'} build {done['output']}: {done['slides']} slides, "
+            r.summary = (f"{'ok' if r.ok else 'failed'} build {done['output']}: {_count(done['slides'], 'slide')}, "
                          f"{_tally(r)}{_numbers_said(r)}")
         else:
             r.summary = f"failed build {path.name}: {_tally(r)}"

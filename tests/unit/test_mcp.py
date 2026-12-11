@@ -276,9 +276,9 @@ def test_example_decks_from_init_check_and_build_through_mcp(tmp_path):
     assert cli_main(["init", "--dir", str(tmp_path)]) == 0
 
     srv = mcp.Server(cfgmod.load(str(tmp_path / "deck-builder.toml")))
-    err, out = call(srv, "check", deck="workspace/decks/quarterly-review/deck.md")
+    err, out = call(srv, "check", deck="workspace/decks/how-it-works/deck.md")
     assert not err and out["ok"], out
-    err, out = call(srv, "build", deck="workspace/decks/quarterly-review/deck.md")
+    err, out = call(srv, "build", deck="workspace/decks/how-it-works/deck.md")
     assert not err, out
 
     assert "part of this clone's own files" in refused(srv, "check", deck=str(tmp_path / "src" / "deck_builder" /

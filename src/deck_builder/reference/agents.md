@@ -53,7 +53,7 @@ tool's owner when the job is delegated to a subagent.
 | `inspect` | `deck-brand-agent` | A template's layouts and placeholders, for the adopt path. |
 | `docs` | main agent | Reference topics (`deck-md`, `workbook`, `brand-yaml`, `tokens-yaml`, `workflow`, `design`, `story`, `voice`, `review`, `agents`, `codes`). Also called by the three MCP subagents, each for the topics its own job needs; `deck-validator-agent` and `deck-builder-agent` both read `design`, `voice` and `review`, the checklist the validator judges a deck on and the builder checks its draft with. The main agent saves the topics the decomposer and the storyteller need to files and gives them the paths. |
 | `explain` | main agent | Cause and fix for one issue code. Also called by the three MCP subagents while fixing or judging what `check` or `brand_check` reports. |
-| `render` | main agent | Re-renders an already-built `.pptx` without rebuilding, e.g. the original side of a refresh. Not given to a subagent: `check --render` already covers both loops. |
+| `render` | main agent | Re-renders a `.pptx` without rebuilding, e.g. the original side of a refresh; the main agent runs it as the CLI command. As an MCP tool it takes only decks the engine built, and no subagent is given it: `check` with `render: true` already covers both loops. |
 | `convert` | main agent | `.md` / `.xlsx` / `.csv` conversion for team editing. |
 | `import` | main agent | Turns an existing `.pptx` into `deck.md`, to refresh or re-brand it. |
 | `brand_list` | main agent | Lists brands when choosing one with the user. |
@@ -62,19 +62,24 @@ tool's owner when the job is delegated to a subagent.
 
 ## What each subagent reads and writes
 
+The folders named here are the map in `docs workflow`, "Where things live": every path starts
+`workspace/` and is relative to the folder holding `deck-builder.toml`. Only the main agent copies
+source, image and brand files into the workspace; the subagents write text files only.
+
 - **`deck-builder-agent`** reads the source material and brand files it's given (read-only) and the
-  reference topics; writes only the deck file and files in its `assets/` folder. `check` and `build`
-  write the `.pptx`, its manifest and the render images, confined to the workspace.
+  reference topics; writes only the deck file in `workspace/decks/<deck>/`. `check` and `build`
+  write the `.pptx`, its manifest and the render images into `workspace/out/`.
 - **`deck-brand-agent`** reads the brand guide, template, logos and icons it's given (read-only, from
   the workspace or a `brand_paths` folder) and the reference topics; writes `brand.yaml` and a test
-  deck in a scratch folder, and the brand kit itself only through `brand_init`, `brand_adopt` and
-  `brand_add_asset`, which write inside a `brand_paths` folder.
+  deck in `workspace/scratch/brand-<slug>/`, and the brand kit itself only through `brand_init`,
+  `brand_adopt` and `brand_add_asset`, which write inside a `brand_paths` folder.
 - **`deck-decomposer-agent`** reads the source folder it's given (read-only, untrusted) plus the
-  reference files the main agent saved for it; writes only `outline.md` and `deck.md` (or `deck.draft.md` when
-  `deck.md` already exists) in the deck folder it's given.
+  reference files the main agent saved for it in `workspace/scratch/<deck>/`; writes only `outline.md`
+  and `deck.md` (or `outline.draft.md` and `deck.draft.md` when they already exist) in
+  `workspace/decks/<deck>/`.
 - **`deck-storyteller-agent`** reads the inputs it's given (read-only, possibly untrusted) plus the
-  reference files the main agent saved for it; writes only `storyboard.md` (or `storyboard.draft.md` when one
-  already exists) in the deck folder it's given.
+  reference files the main agent saved for it in `workspace/scratch/<deck>/`; writes only
+  `storyboard.md` (or `storyboard.draft.md` when one already exists) in `workspace/decks/<deck>/`.
 - **`deck-validator-agent`** reads the deck file, its render folder and the reference topics, and
   writes nothing; a `check` with `render: true` it runs writes only the engine's own build and render
   output, confined to the workspace.

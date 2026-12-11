@@ -72,21 +72,26 @@ FORCE = Arg("force", FLAG, "--force", about="replace what's already there (defau
 TOOLS = {t.name: t for t in (
     Tool("check", "Validate a deck against its brand: layouts, fields, budgets, assets. Returns ok and issues; fix "
          "each issue by its code (explain gives the fix). With render: true it also builds, renders and measures, "
-         "and adds output, flagged_slides, render_dir and contact_sheets: read the PNGs of flagged slides only.",
+         "and adds output (workspace/out/<deck folder name>.pptx unless the deck's front matter output: says "
+         "otherwise), flagged_slides, render_dir (<output name>.render/ beside it) and contact_sheets: read the "
+         "PNGs of flagged slides only.",
          ("check",), (DECK, BRAND, Arg("render", FLAG, "--render", about="also build, render and measure"),
                       Arg("trim", FLAG, "--trim", about="the text budget issues as one row per field in trim, most "
                           "over first: trim (doesn't fit its box) or fits (over a rough count only)"))),
-    Tool("build", "Build a deck into a .pptx plus its manifest; returns output, manifest and slides. With data, "
-         "builds one deck per row of a CSV or XLSX file into the output folder.", ("build",), (
+    Tool("build", "Build a deck into a .pptx plus its manifest beside it; returns output, manifest and slides. The "
+         "usual loop is check with render: true, which builds too; build is for bulk runs. With "
+         "data, builds one deck per row of a CSV or XLSX file into the output folder (default: "
+         "workspace/out/<deck folder name>/). It never replaces a .pptx someone edited by hand (OUTPUT_EDITED): "
+         "replacing one is the user's call, so report it.", ("build",), (
              DECK, BRAND,
              Arg("output", TEXT, "--output", ROOT, about="a .pptx path or a folder, inside the workspace "
                  "(default: workspace/out/<deck folder name>.pptx)"),
              Arg("data", TEXT, "--data", ROOT, about="bulk mode: a CSV or XLSX file, one deck per row"),
              Arg("name", {"type": "string", "pattern": r"^(?!.*\.\.)[^/\\]+\.pptx$"}, "--name",
                  about="bulk mode file name pattern, e.g. {{client}}.pptx"))),
-    Tool("render", "Render a .pptx that build made (its .manifest.json must sit beside it) with the configured "
-         "backend. Returns render_dir, slide_png (the slide-NN.png name pattern), contact_sheets and "
-         "flagged_slides.", ("render",), (
+    Tool("render", "Render a .pptx that build or check made (its .manifest.json must sit beside it) with the "
+         "configured backend, into <name>.render/ beside it. Returns render_dir, slide_png (the slide-NN.png name "
+         "pattern), contact_sheets and flagged_slides.", ("render",), (
              Arg("pptx", TEXT, path=ROOT, required=True, about="the built .pptx, e.g. workspace/out/q3.pptx"),
              Arg("slides", {"type": "string", "pattern": "^[0-9]+(,[0-9]+)*$"}, "--slides",
                  about="only these slide numbers, e.g. 3,7"),
@@ -97,9 +102,10 @@ TOOLS = {t.name: t for t in (
              Arg("input", TEXT, path=ROOT, required=True, about="the deck to convert"),
              Arg("output", TEXT, path=ROOT, required=True, about="the file to write; its extension picks the format"),
              FORCE)),
-    Tool("import", "Turn an existing .pptx back into out/deck.md, out/assets/ and out/import-report.md. Give "
-         "exactly one of brand (map onto an existing kit) and adopt (make a new kit from the file's own layouts). "
-         "Then read import-report.md: unplaced content is in each slide's notes.", ("import",), (
+    Tool("import", "Turn an existing .pptx back into deck.md, assets/ and import-report.md inside the folder named "
+         "by out, a deck folder such as workspace/decks/refresh (never workspace/out/, which holds built files). "
+         "Give exactly one of brand (map onto an existing kit) and adopt (make a new kit from the file's own "
+         "layouts). Then read import-report.md: unplaced content is in each slide's notes.", ("import",), (
              Arg("pptx", TEXT, path=ROOT, required=True, about="the .pptx to import; treated as untrusted"),
              Arg("out", TEXT, path=ROOT, required=True, about="the folder to write into, e.g. workspace/decks/refresh"),
              Arg("brand", SLUG, "--brand", about="map onto this existing brand"),
@@ -194,13 +200,16 @@ class Server:
         except (ValueError, OSError) as e:  # a NUL byte, a symlink loop
             raise Refused(f"{arg.name}: {value!r} isn't a usable path ({e})") from None
         if self._off_limits(full):
-            raise Refused(f"{arg.name}: {value!r} is part of this clone's own files, not the workspace")
+            raise Refused(f"{arg.name}: {value!r} is part of this clone's own files, not the workspace; "
+                          f"use a path under {self.workspace}, and ask the main agent to copy in a file you need")
         allowed = {ROOT: [self.workspace], SLUG_OR_ROOT: [self.workspace], BRAND_WRITE: self.brands,
                    BRAND_READ: [self.workspace, *self.brands]}[str(arg.path)]
         if not any(full.is_relative_to(a) for a in allowed):
             where = {ROOT: "the workspace", SLUG_OR_ROOT: "the workspace", BRAND_WRITE: "a brand_paths folder",
                      BRAND_READ: "the workspace or a brand_paths folder"}[str(arg.path)]
-            raise Refused(f"{arg.name}: {value!r} is outside {where} ({', '.join(map(str, allowed))})")
+            raise Refused(f"{arg.name}: {value!r} is outside {where} ({', '.join(map(str, allowed))}); the main "
+                          "agent copies a file in from elsewhere (the docs tool with topic workflow says where it "
+                          "goes)")
         return str(full)
 
     @staticmethod
@@ -211,7 +220,8 @@ class Server:
         try:
             recorded = json.loads(manifest.read_text(encoding="utf-8"))["output"]["sha256"]
         except (OSError, ValueError, KeyError, TypeError):
-            raise Refused(f"{p.name} has no build manifest beside it; render takes decks the engine built") from None
+            raise Refused(f"{p.name} has no build manifest beside it; render takes decks the engine built, so run "
+                          "check with render: true on the deck instead") from None
         if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != recorded:
             raise Refused(f"{p.name} isn't the file its manifest records; rebuild it, then render")
 
@@ -254,7 +264,8 @@ class Server:
             with contextlib.redirect_stdout(sys.stderr), confine.scoped(self.workspace, *self.brands):
                 result = self.cli.run(self.handlers[args.command], args)
         except Exception as e:  # an engine bug: report it, keep serving
-            return _text(f"internal error: {type(e).__name__}: {e}", error=True)
+            return _text(f"internal error: {type(e).__name__}: {e}; this is an engine bug, so stop and put this "
+                         "message in your report", error=True)
         return _text(json.dumps(result.as_dict(), default=str), error=result.exit_code != 0)
 
     # -- JSON-RPC

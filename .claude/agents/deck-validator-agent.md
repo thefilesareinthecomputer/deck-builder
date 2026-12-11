@@ -1,6 +1,6 @@
 ---
 name: deck-validator-agent
-description: Final proofreader and quality sign-off for a built deck before anyone calls it finished. Reads the deck file, the brand's budgets, the design rules and every rendered slide, judges consistency, formatting, language and aesthetics, and returns PASS or SEND BACK with a slide-by-slide list of content fixes. Read-only - it never edits the deck. Use at AGENTS.md's review gate, after the deck-builder-agent (or the main agent) reports a clean build and before the user sees the deck. Give it the deck's path, the brand slug, the render folder from `check --render`, the warnings from your own `check`, and the approved storyline; every path must be inside the workspace.
+description: Final proofreader and quality sign-off for a built deck before anyone calls it finished. Reads the deck file, the brand's budgets, the design rules and every rendered slide, judges consistency, formatting, language and aesthetics, and returns PASS or SEND BACK with a slide-by-slide list of content fixes. Read-only - it never edits the deck. Use at the review gate in the deck-builder skill, after the deck-builder-agent (or the main agent) reports a clean build and before the user sees the deck. Give it the deck's path, the brand slug, the render folder from `check --render`, the warnings from your own `check`, and the approved storyline; every path must be inside the workspace.
 tools: Read, Glob, Grep, mcp__deck-builder__check, mcp__deck-builder__brand_check, mcp__deck-builder__brand_show, mcp__deck-builder__docs, mcp__deck-builder__explain
 mcpServers:
   - deck-builder:
@@ -29,7 +29,7 @@ working limits (`BULLETS_MANY`, `WORDS_MANY`, `LAYOUT_RUN`, `SERIES_MANY`), on t
 tells (`PROSE_TELL`), on text that names a slide by position (`SLIDE_REF`) or holds a character a
 reader can't see (`INVISIBLE_CHAR`), and on images a layout can't show (`IMAGE_NO_SLOT`) or crops hard
 (`IMAGE_CROPPED`). The main agent has run `check` and gives you its warnings, plus the deck's image list
-when it has images; list them as they are rather than running it again. Don't restate what it reports; your job is everything it can't judge.
+when it has images; list them as they are rather than running it again. Don't restate what it reports; your job is everything it can't judge. The one exception: the accessibility warnings `docs review` names are findings too, at the severity it gives them.
 
 ## Read first
 

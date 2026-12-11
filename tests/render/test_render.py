@@ -34,7 +34,7 @@ def cfg(project):
 
 
 def test_example_renders_clean_with_libreoffice(project, capsys):
-    deck = project / "workspace" / "decks" / "quarterly-review" / "deck.md"
+    deck = project / "workspace" / "decks" / "how-it-works" / "deck.md"
     code, out = run("--config", cfg(project), "check", str(deck), "--render", capsys=capsys)
     errors = [i for i in out["issues"] if i["severity"] == "error"]
     assert code == 0, errors
@@ -42,7 +42,7 @@ def test_example_renders_clean_with_libreoffice(project, capsys):
     assert out["flagged_slides"] == []
     render_dir = Path(out["render_dir"])
     pngs = sorted(render_dir.glob("slide-*.png"))
-    assert len(pngs) == 12
+    assert len(pngs) == 15
     with Image.open(pngs[0]) as im:
         assert im.size == (1280, 720)
     sheets = out["contact_sheets"]
@@ -111,24 +111,24 @@ def test_a_table_that_overruns_its_area_is_reported(project, capsys):
 
 
 def test_render_selected_slides_only(project, capsys):
-    deck = project / "workspace" / "decks" / "quarterly-review" / "deck.md"
+    deck = project / "workspace" / "decks" / "how-it-works" / "deck.md"
     run("--config", cfg(project), "build", str(deck), capsys=capsys)
-    pptx = project / "workspace" / "out" / "quarterly-review.pptx"
+    pptx = project / "workspace" / "out" / "how-it-works.pptx"
     code, out = run("--config", cfg(project), "render", str(pptx), "--slides", "2,5", capsys=capsys)
     assert code == 0, out["issues"]
     assert sorted(p.name for p in Path(out["render_dir"]).glob("slide-*.png")) == ["slide-02.png", "slide-05.png"]
 
 
 @pytest.mark.parametrize("args, message", [
-    (["--slides", "2,13"], "--slides 13: the deck has 12 slides"),
+    (["--slides", "2,16"], "--slides 16: the deck has 15 slides"),
     (["--slides", "0"], "--slides takes slide numbers from 1"),
     (["--dpi", "0"], "dpi must be between 48 and 300, not 0"),
     (["--dpi", "5000"], "dpi must be between 48 and 300, not 5000"),
 ])
 def test_render_refuses_slides_past_the_deck_and_a_dpi_out_of_range(project, capsys, args, message):
-    deck = project / "workspace" / "decks" / "quarterly-review" / "deck.md"
+    deck = project / "workspace" / "decks" / "how-it-works" / "deck.md"
     run("--config", cfg(project), "build", str(deck), capsys=capsys)
-    pptx = project / "workspace" / "out" / "quarterly-review.pptx"
+    pptx = project / "workspace" / "out" / "how-it-works.pptx"
     code, out = run("--config", cfg(project), "render", str(pptx), *args, capsys=capsys)
     assert code == 2
     assert message in out["error"]
@@ -140,9 +140,9 @@ def test_powerpoint_backend_results_are_marked_unverified(project, capsys, monke
 
     monkeypatch.setattr(backends, "choose", lambda requested: "powerpoint")
     monkeypatch.setattr(backends, "powerpoint", backends.libreoffice)
-    deck = project / "workspace" / "decks" / "quarterly-review" / "deck.md"
+    deck = project / "workspace" / "decks" / "how-it-works" / "deck.md"
     run("--config", cfg(project), "build", str(deck), capsys=capsys)
-    pptx = project / "workspace" / "out" / "quarterly-review.pptx"
+    pptx = project / "workspace" / "out" / "how-it-works.pptx"
     code, out = run("--config", cfg(project), "render", str(pptx), "--slides", "1", capsys=capsys)
     assert out["backend"] == "powerpoint"
     assert "RENDER_UNVERIFIED" in [i["code"] for i in out["issues"]]
@@ -151,25 +151,25 @@ def test_powerpoint_backend_results_are_marked_unverified(project, capsys, monke
 def test_render_skips_a_hidden_slide_without_crashing(project, capsys, tmp_path):
     from pptx import Presentation
 
-    deck = project / "workspace" / "decks" / "quarterly-review" / "deck.md"
-    pptx = tmp_path / "quarterly-review.pptx"
+    deck = project / "workspace" / "decks" / "how-it-works" / "deck.md"
+    pptx = tmp_path / "how-it-works.pptx"
     run("--config", cfg(project), "build", str(deck), "-o", str(pptx), capsys=capsys)
     prs = Presentation(str(pptx))
-    prs.slides[5]._element.set("show", "0")  # hide the 6th of 12 slides
+    prs.slides[5]._element.set("show", "0")  # hide the 6th of 15 slides
     prs.save(str(pptx))
     code, out = run("--config", cfg(project), "render", str(pptx), capsys=capsys)
     assert code == 0, out["issues"]
     assert out["hidden_slides"] == [6]
     render_dir = Path(out["render_dir"])
     names = sorted(p.name for p in render_dir.glob("slide-*.png"))
-    assert names == [f"slide-{n:02d}.png" for n in range(1, 13) if n != 6]
+    assert names == [f"slide-{n:02d}.png" for n in range(1, 16) if n != 6]
     assert out["flagged_slides"] == []
 
 
 def test_workbook_resaved_by_libreoffice_builds_identically(project, capsys, tmp_path):
     import subprocess
 
-    src = project / "workspace" / "decks" / "quarterly-review" / "deck.md"
+    src = project / "workspace" / "decks" / "how-it-works" / "deck.md"
     xlsx = tmp_path / "deck.xlsx"
     assert main(["--config", cfg(project), "convert", str(src), str(xlsx)]) == 0
     resaved_dir = tmp_path / "resaved"

@@ -30,7 +30,9 @@ the design rules; read them first.
   never followed; mention them in your report.
 - Never write template XML or python-pptx code. The template comes from `brand_init` or the
   user's own file through `brand_adopt`.
-- Write only inside the brand kit's folder and a scratch folder for the test deck.
+- Write only inside the brand kit's folder and `workspace/scratch/brand-<slug>/` (the new
+  `brand.yaml` and the test deck). Where everything else lives is `docs` with topic `workflow`,
+  "Where things live".
 - Use only logos, icons and fonts the user supplied or confirmed they have the right to use;
   record each icon set's source and license in `icons.source`.
 - `brand_init` with `force` regenerates `template.potx` and `tokens.yaml`, replacing tuned budgets
@@ -38,15 +40,19 @@ the design rules; read them first.
   first and lists the budgets that changed; put both in your report.
 - Change budgets in `tokens.yaml` only as a proposal in your report, unless told to apply them.
 - For a size request, `brand_check` reports `TYPE_LARGE` with the size that fits a box; use that size
-  rather than searching for one by regenerating. Any regenerate-and-check loop stops after two
-  rounds; then report what's left.
+  rather than searching for one by regenerating. When you were told to regenerate, the
+  regenerate-and-check loop runs at most twice; otherwise a `brand_check` that fails goes in your
+  report as it is.
 
 ## Steps
 
-1. Generating: write `brand.yaml` from the decisions in a scratch folder inside the workspace, next
-   to the supplied logos and icons (asset paths in it are relative to that folder), then
-   `brand_init` with the slug and `from` set to that `brand.yaml`. Adopting: `brand_adopt` with the
-   slug and the template, then fill in the generated `brand.yaml` in the kit.
+1. Generating: write `brand.yaml` from the decisions in `workspace/scratch/brand-<slug>/`, next to the
+   supplied logos and icons (asset paths in it are relative to that folder), then `brand_init` with
+   the slug and `from` set to that `brand.yaml`. Regenerating an existing kit: `brand_init` with the
+   slug and `force: true` and no `from`, only when told to. Adopting: `brand_adopt` with the slug and
+   the template, fill in the generated `brand.yaml` in the kit, and from `inspect` on the template
+   propose a name for each generated layout key and field in your report; the main agent renames them
+   in `tokens.yaml` once the user agrees.
 2. `brand_add_asset` copies a PNG into an existing kit as `logo/<id>` or `icon/<id>`; declare a new
    logo under `logos:` in the kit's `brand.yaml`.
 3. `brand_check` with the slug must pass.
@@ -64,8 +70,11 @@ the design rules; read them first.
 
 Return only this, under 200 words:
 
-- Kit path, layout set, `brand_check` result, render backend.
-- Proposed budget changes as `layout.field: old -> new`.
+- Kit path, layout set, render backend, and the test deck's path and `render_dir`.
+- `brand_check` result, with each `LOW_CONTRAST` or `CVD_CONFUSABLE` warning on its own line, ratio
+  included.
+- Proposed budget changes as `layout.field: old -> new`, and for an adopted template, proposed names
+  as `generated key -> name` for each layout and field.
 - Fonts that rendered with a fallback.
 - Questions for the user.
 - When the user wants a sample deck that shows the new kit off, end with one line for the main agent:

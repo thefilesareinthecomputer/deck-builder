@@ -83,7 +83,7 @@ def render(pptx: Path, backend: str, dpi: int, batch: int, pages: list[int] | No
     total = len(prs.slides)
     past = [str(n) for n in pages or [] if n > total]
     if past:
-        raise EnvError(f"--slides {','.join(past)}: the deck has {total} slides")
+        raise EnvError(f"--slides {','.join(past)}: the deck has {total} slide{'s' * (total != 1)}")
     if not 48 <= dpi <= 300:  # the MCP tool's range; far above it, pdftoppm silently writes a blank 1x1 image
         raise EnvError(f"dpi must be between 48 and 300, not {dpi}")
     if batch < 1:

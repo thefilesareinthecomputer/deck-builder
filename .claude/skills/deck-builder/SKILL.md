@@ -23,11 +23,16 @@ first, then make the kit change, so the user has a deck either way. If the engin
 something, use the closest thing it supports, say so in your report and keep going; an engine change
 under `src/` is a separate task the user asks for on its own, never an option to offer mid-build.
 
+Where every input, staged file and output lives is the map at the top of `deck-builder docs workflow`. Paths
+below start `workspace/` and are relative to the folder holding `deck-builder.toml`; `<deck>` is the
+deck's folder name.
+
 ## Preflight
 
 - Inside the deck-builder clone, run the CLI as `uv run deck-builder`; elsewhere it's `deck-builder`
   (installed with `uv tool install`). Below, `db` stands for whichever applies.
-- `db brand list` shows the brands. If it reports no config, run the `deck-onboard` skill first.
+- `db brand list` shows the brands. If it reports no config, run the `deck-onboard` skill first. When
+  the user names no brand and more than one is listed, ask which.
 - `db <command> --help` lists every flag a command takes; this skill names only the ones the loop uses.
 
 ## Who does what
@@ -36,10 +41,15 @@ When the deck has to come out of more material than fits here (a folder of docum
 knowledge base or vault), start with the `deck-decomposer-agent`. It runs no commands, since what
 it reads is untrusted, so save the output of `brand show <slug> --json`, `docs deck-md`,
 `docs design` and `docs voice` to files without reading it here, one per command
-(`db docs design > scratch/<deck slug>/design.md`), and give it those paths. It returns `outline.md` (the storyline with a source for every slide, plus open questions)
-and a draft `deck.md`; run `check` on the draft and send any issues back to the same agent (SendMessage)
+(`mkdir -p workspace/scratch/<deck>` once, then `db docs design > workspace/scratch/<deck>/design.md`,
+and likewise `brand.json`, `deck-md.md`, `voice.md` and, for the storyteller, `story.md`),
+and give it those paths with the deck folder, `workspace/decks/<deck>/`. It returns `outline.md` (the
+storyline with a source for every slide, plus open questions) and a draft `deck.md` (or `deck.draft.md`
+when `deck.md` already exists: show the user the difference, and replace `deck.md` with it only with
+their OK); run `check` on the draft and send any issues back to the same agent (SendMessage)
 once, then report what's left to the user. Walk the user through the outline, co-author and proofread
-with them (or convert to `.xlsx` for their team), and only then build.
+with them (or convert to `.xlsx` for their team), and only then build: the approved outline is the
+storyline, and the build loop below starts from the draft.
 
 Run the `deck-storyteller-agent` when a subagent's report ends with a `Storyteller:` line, when a
 deck has to persuade or the user wants it to land harder, or when an outline mixes data, scenarios
@@ -49,16 +59,20 @@ prompt, with the paths of files holding the output of `brand show <slug> --json`
 `docs design` and `docs voice`, saved the same way as for the decomposer. It writes
 `storyboard.md`: the title spine and each slide's layout, focal point, emphasis and visual. Walk the
 user through it as the storyline, with the image cues they need to supply; once they approve it, it
-is the approved storyline you give the builder and, at the review gate, the validator. A storyboard in
-another deck's folder isn't this deck's storyline unless the user names it.
+is the approved storyline you give the builder and, at the review gate, the validator. When the
+decomposer ran first, the storyteller works from its `outline.md`, and the approved storyboard
+replaces the outline as the storyline. A storyboard in another deck's folder isn't this deck's
+storyline unless the user names it.
 
 At AGENTS.md's delegation threshold, hand the build loop to the `deck-builder-agent` subagent and
 keep this context for the storyline and the review. It reads the sources, `brand show` and the docs
 itself, so don't load the docs here. Read the sources only to draft the storyline with the user, all in
 one turn; when the user has approved the storyline already, pass their paths without reading them,
 listing folders or running `brand show`.
-Give it the source material paths, the brand slug, the approved storyline, the deck's path and any
-constraints. A subagent you start or continue with SendMessage reports back on its own: wait for its
+Give it the source material paths, the brand slug, the approved storyline (the path of its file, or
+the slide titles in the prompt), the deck's path and any constraints. Copy the user's images into
+`workspace/decks/<deck>/assets/` (screenshots into `assets/screenshots/`) before you hand off: the
+builder can't copy files. A subagent you start or continue with SendMessage reports back on its own: wait for its
 report rather than scheduling a wakeup or checking on it. It has no shell and runs the
 engine through five MCP tools, which work only inside the workspace, so every path you give it must
 be there (the full command and tool map is `db docs agents`). It returns a short report; run the
@@ -72,6 +86,7 @@ db brand show <slug>                # layouts, fields, budgets (kind<=chars, xN 
 db docs deck-md                     # the deck.md format, once (or: db docs workbook)
 db docs design                      # which layout fits which point, and how much goes on a slide
 db docs voice                       # how slide text and speaker notes read; every line you write follows it
+db docs review                      # the checklist the validator judges the deck on; check your draft with it
 db check <deck> --render --json     # validate; with no errors, also build, render and measure
 db explain <CODE>                   # cause and fix for any issue code
 ```
@@ -87,33 +102,40 @@ db explain <CODE>                   # cause and fix for any issue code
    list. Put the conclusion of a chart or table slide in `takeaway:`. Where the layouts have a
    `kicker:`, give every content slide one (a front matter `kicker:` sets the deck-wide default),
    and add a `subtitle:` where the title alone doesn't make the point. A slide that shows a
-   screenshot or photo needs an image layout (`image`, `image-right`, or `image-2` for two). Screenshots
-   are never cropped: put them in `<deck folder>/assets/screenshots/` (or set front matter
+   screenshot or photo needs an image layout (`image`, `image-right`, `image-2` for two, or
+   `image-full` for one photo that fills the slide). Screenshots
+   are never cropped: put them in `workspace/decks/<deck>/assets/screenshots/` (or set front matter
    `fit: contain` for a deck of them), and give each slide a notes line
    `SCREENSHOT: assets/screenshots/<file>.png | shows: <what>` (`docs deck-md`, "Images in the
    notes"), so `check` warns `IMAGE_NO_SLOT` when the layout can't show it.
 3. **Fix by code, never by loosening rules.** For a budget issue, move the text to a layout with
    room (the message names the layouts that hold it as written), split the slide, or move detail to
-   speaker notes. Cut only whole points, never words out of a sentence. A character or bullet count
-   that only warns needs no change: the text fits its box's lines. The user's own text goes on the
+   speaker notes. Cut only whole points, never words out of a sentence. A `BUDGET_CHARS` or
+   `BUDGET_BULLETS` count that only warns needs no change: the text fits its box's lines. The design
+   limits (`BULLETS_MANY`, `WORDS_MANY`) do: split the slide or move detail to the notes. A line of the
+   user's that breaks a lint rule (`BANNED_PATTERN`, such as an em dash) goes to them with the rule, for
+   their wording; never loosen the rule. The user's own text goes on the
    slides word for word; when it doesn't fit, show them `db check <deck> --trim` (one row per field,
    most over first) and ask for a layout with room or which lines to trim, before any of it moves to
    the notes. `INVISIBLE_CHAR`: run `db fix-text <deck>`. `OUTPUT_EDITED`: the user saved the `.pptx`
-   by hand, so build to a new file (front matter `output: <name>-v2.pptx`); `--force` is their call.
+   by hand, so build to a new file (front matter `output: ../../out/<deck>-v2.pptx`, which lands in
+   `workspace/out/`); `--force` is their call.
    If a budget looks wrong, say so; the user changes the brand kit.
 4. **Look at flagged slides only.** `check --render --json` returns `flagged_slides` (each with its
    `slide` number and `codes`), `contact_sheets`, and `slide_png` (the `slide-NN.png` pattern in
    `render_dir`). Open the PNGs for flagged slides and the contact sheets; a slide image costs
    about 1,200 tokens, so don't open every slide.
-5. **Stop after two fix loops** and report what's still off.
+5. **Run `check` at most twice.** Fix what the first run reports; the second run is the last, so fix
+   nothing after it and report what's still off.
 
 Speaker notes are the presenter's script: the source of every number and anything cut from the slide,
 in full sentences, ending with a `Source:` line (`docs voice`).
 
 ## Review gate (main agent)
 
-Before any built deck reaches the user. When only the brand kit changed and no content did, steps 1
-and 2 are the whole gate: look at the contact sheet and the flagged slides yourself.
+Before any built deck reaches the user. When only the brand kit changed and no content did, the
+gate is step 1 with `--render` (the old render shows the old kit), then a look at the contact sheet
+and the flagged slides yourself; no validator.
 
 1. Run `db check <deck> --json` yourself; it must report no errors. The loop's last step already
    rendered the deck, so add `--render` only when the deck changed after that render. When the deck
@@ -129,11 +151,13 @@ and 2 are the whole gate: look at the contact sheet and the flagged slides yours
    renders; otherwise name none. It reads the rendered slides against
    `docs design` and `docs voice`, writes nothing, and returns `VERDICT: PASS` or `SEND BACK` with `severity | slide |
    field | finding | old | new` lines.
-4. On SEND BACK, apply here only findings whose `old` and `new` lines replace text word for word:
+4. On PASS, list its minor findings in your report for the user to pick from; don't apply them
+   unasked. On SEND BACK, apply here only findings whose `old` and `new` lines replace text word for
+   word, except a line the user wrote, which goes to them as `slide | field | old | new` first:
    make those Edits and run `db check <deck> --render --json` in one turn, without reading the deck.
    Give every other blocker and major finding (new wording, a layout change, a split) to the same
    `deck-builder-agent` (continue it with SendMessage, so it keeps what it has read). Then run
-   step 1 again and validate once more by continuing the same validator with SendMessage, naming the slides that
+   step 1 again (the `check --render` after the last edit counts as that run) and validate once more by continuing the same validator with SendMessage, naming the slides that
    changed so it reads only those again. When slides were added, removed or reordered (the builder's
    report lists them), name none, since the slide numbers moved. That's the one send-back; report whatever is still open to
    the user instead of sending it back again. Pass its engine or brand findings to the user, since
@@ -157,8 +181,9 @@ problems the deck already had for later, so a yes doesn't start work the user di
 ## Edit or restructure an existing deck
 
 Restructuring, reordering, aligning, syncing, reconciling, comparing, revising or tightening a
-deck.md or workbook is still this skill. Back up first: commit the workspace repo, or copy
-`deck.md` into `scratch/`. When `deck.md` already exists, edit it; never `import` over it. After
+deck.md or workbook is still this skill. Back up first: when the workspace is its own git repo,
+commit it; otherwise copy `deck.md` into `workspace/scratch/<deck>/`. When `deck.md` already exists,
+edit it; never `import` over it. After
 a restructure, report a slide-mapping table: old slide, new slide, what changed.
 
 A wording pass over slides the user already has (tightening, a tone change, a rewrite) shows them a
@@ -191,8 +216,8 @@ before editing it. These are the results an older deck can show:
 
 - `KIT_STALE`: an older version made the brand kit. The kit still builds as before, without the newer
   layouts and styling. Ask the user before upgrading it, since that changes how their decks look and
-  replaces budgets they tuned; the `deck-brand` skill does it, keeps the kit as it was in its
-  `backups/` folder, and lists the budgets that changed. Afterward, `db brand show <slug>` lists the layouts and
+  replaces budgets they tuned; the `deck-brand` skill does it with `db brand init <slug> --force`,
+  which keeps the kit as it was in its `backups/` folder and lists the budgets that changed. Afterward, `db brand show <slug>` lists the layouts and
   `db docs design` says what each is for.
 - `KIND_MISMATCH` on text that holds a fenced code block: that's a code block now, so move it to a
   `code` slide or make it inline code.
@@ -210,38 +235,49 @@ What follows is for a `.pptx` made elsewhere.
 Use this for "fix the fonts", "align the formatting", "fix the slide numbers", "make this deck
 match our brand", or a deck with many contributors that should look like one. The engine never
 edits the old file in place: `import` turns it back into `deck.md`, and the rebuild takes every
-font, size, color and position from the brand, with slide numbers on every content slide
-(`slide_numbers: false` in front matter turns them off). The original .pptx is never modified.
+font, size, color and position from the brand, with slide numbers on every content slide where the
+brand has them (`slide_numbers: false` in front matter turns them off). The original .pptx is never modified.
 If the source folder holds both a `.pptx` and a `.pdf` of the same deck, the `.pptx` is the
 content source for `import`; the `.pdf` is the visual reference, since a LibreOffice render can
 substitute fonts.
 
-1. `db import <deck.pptx> <folder> --brand <slug>` maps it onto an existing kit (also how a deck is
-   re-branded). `--adopt <new-slug>` instead makes a kit from the file's own masters and layouts.
-2. Read `<folder>/import-report.md` with the user. It names each slide's layout and how it matched,
+1. Copy the user's `.pptx` into `workspace/decks/<deck>/source/` if it isn't in the workspace, then
+   `db import workspace/decks/<deck>/source/<file>.pptx workspace/decks/<deck> --brand <slug>` maps it
+   onto an existing kit (also how a deck is re-branded). `--adopt <new-slug>` instead makes a kit from
+   the file's own masters and layouts; that's a new brand kit, so ask the user first and continue with
+   the `deck-brand` skill for its names and budgets.
+2. Read `workspace/decks/<deck>/import-report.md` with the user. It names each slide's layout and how it matched,
    what couldn't be placed, and the formatting that was dropped on purpose. Unplaced content sits in
    each slide's notes under "Unplaced from the original:".
 3. Resolve each unplaced item and every budget issue by editing `deck.md`: move content into a
-   field, split the slide, or cut it with the user's OK. Then `db check <folder> --render --json`
-   until clean.
-4. `db render <deck.pptx>` for the original.
+   field, split the slide, or cut it with the user's OK. Then `db check workspace/decks/<deck> --render
+   --json`, at most twice as in the loop above.
+4. Render the original from a copy, since `render` writes its folder beside the file it's given and
+   `source/` holds only inputs: copy it to `workspace/scratch/<deck>/original.pptx`, then
+   `db render workspace/scratch/<deck>/original.pptx` (the sheets land in
+   `workspace/scratch/<deck>/original.render/`).
 5. Show the old and new contact sheets side by side, and report a slide-mapping table: old
    slide, new slide, what changed.
 
 ## Other paths
 
-- **Team editing in Excel:** `db convert deck.md deck.xlsx`, share it, then `db build deck.xlsx`.
-  Converting back loses nothing; `convert` refuses with `CONVERT_LOSSY` rather than drop content.
-- **Bulk, one deck per data row:** `{{column}}` tokens in the deck, then
-  `db build deck.md --data rows.csv --name "{{client}}.pptx"`.
+- **Team editing in Excel:** `db convert workspace/decks/<deck>/deck.md workspace/decks/<deck>/deck.xlsx`,
+  share it, then `db build workspace/decks/<deck>/deck.xlsx` (name the file: a folder holding both is
+  `AMBIGUOUS_DECK`). Converting back loses nothing; `convert` refuses with `CONVERT_LOSSY` rather than
+  drop content: tell the user what it names. To edit a workbook deck, convert it to `deck.md`, since
+  the subagents write text only, and back with `--force` when done.
+- **Bulk, one deck per data row:** `{{column}}` tokens in the deck and the data beside it, then
+  `db build workspace/decks/<deck> --data workspace/decks/<deck>/rows.csv --name "{{client}}.pptx"`,
+  which writes one `.pptx` per row into `workspace/out/<deck>/`.
 - **Assets:** `db assets <slug>` lists logo, icon and color ids; `![alt](brand:logo/<id>)` places a
-  logo, `brand:icon/<id>` an icon, and deck images sit in the deck's `assets/` folder. A bad image
-  blocks only its own slide: offer to drop that slide or switch it to a text layout, so the rest
-  builds while the user finds a real image. If they insist the file is fine or don't pick, copy
-  `deck.md` into `scratch/`, drop the slide, build the rest, and tell them how to add it back.
-- **A layout the content needs but the brand lacks:** tell the user; the `deck-brand` skill adds
-  layouts. Don't fake it with another layout's fields.
+  logo, `brand:icon/<id>` an icon, and deck images sit in `workspace/decks/<deck>/assets/`, copied
+  there by you. An image `check` can't use (missing, unreadable, or not an image) blocks only its own
+  slide: offer to drop that slide or switch it to a text layout, so the rest builds while the user
+  finds a real image. If they don't pick, back `deck.md` up into `workspace/scratch/<deck>/`, drop the
+  slide, build the rest, and tell them the backup holds it.
+- **A layout the content needs but the brand lacks:** use the closest layout the brand has, tell the
+  user, and offer the `deck-brand` skill to add the layout. Don't fake it with another layout's fields.
 - **A fact from outside the workspace** (another repo, a live system, a conversation): before it
-  reaches a slide, write it into `decks/<slug>/source/grounding-<date>.md`, one citation per fact
+  reaches a slide, write it into `workspace/decks/<deck>/source/grounding-<date>.md`, one citation per fact
   (file and lines, or code path and lines) and a `current` or `proposed` tag, so a slide never
   presents a plan as fact.
