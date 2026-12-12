@@ -603,12 +603,13 @@ def skills_cmd(args: argparse.Namespace) -> Result:
         skills.apply(links)
     r = Result(command="skills install", data={
         "source": str(root), "target": str(target), "applied": bool(args.yes),
-        "links": [{"source": str(x.source), "target": str(x.target), "status": x.status} for x in links]})
+        "links": [{"source": str(x.source), "target": str(x.target), "status": x.status,
+                   **({"was": x.was} if x.was else {})} for x in links]})
     for x in links:
         if x.status == "conflict":
             r.add(Issue("SKILL_CONFLICT", f"{x.target} exists and isn't a link skills install made; left as is",
                         severity="warning"))
-    lines = [f"{x.status:<9} {x.target} -> {x.source}" for x in links]
+    lines = [f"{x.status:<9} {x.target} -> {x.source}" + (f" (was {x.was})" if x.was else "") for x in links]
     if not args.yes and any(x.status in ("create", "relink") for x in links):
         lines.append("nothing changed; rerun with --yes to create these links")
     r.summary = "\n".join(lines)

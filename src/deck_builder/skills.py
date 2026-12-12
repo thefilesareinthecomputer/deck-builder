@@ -23,6 +23,7 @@ class Link:
     source: Path
     target: Path
     status: str  # create | linked | relink | conflict
+    was: str = ""  # relink only: where the link pointed before, shown in the plan so the user sees what's replaced
 
 
 def source_root() -> Path:
@@ -49,15 +50,16 @@ def plan(root: Path, target: Path) -> list[Link]:
     pairs = [(root / "skills" / s, target / "skills" / s) for s in SKILLS]
     pairs += [(root / "agents" / a, target / "agents" / a) for a in AGENTS]
     for src, dst in pairs:
+        was = ""
         if dst.is_symlink() and dst.resolve() == src.resolve():
             status = "linked"
         elif dst.is_symlink() and _ours(dst):
-            status = "relink"
+            status, was = "relink", os.readlink(dst)
         elif dst.exists() or dst.is_symlink():
             status = "conflict"
         else:
             status = "create"
-        links.append(Link(src, dst, status))
+        links.append(Link(src, dst, status, was))
     return links
 
 

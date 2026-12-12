@@ -63,9 +63,13 @@ def test_an_earlier_install_link_is_replaced_even_when_dangling(tmp_path, capsys
     moved: both point at <...>/claude/skills/<name> or <...>/.claude/skills/<name>."""
     old = tmp_path / "skills" / "deck-builder"
     old.parent.mkdir(parents=True)
-    old.symlink_to(tmp_path / "gone-clone" / ".claude" / "skills" / "deck-builder")
+    gone = tmp_path / "gone-clone" / ".claude" / "skills" / "deck-builder"
+    old.symlink_to(gone)
     code, out = run("skills", "install", "--target", str(tmp_path), capsys=capsys)
-    assert next(x for x in out["links"] if x["target"] == str(old))["status"] == "relink"
+    planned = next(x for x in out["links"] if x["target"] == str(old))
+    assert planned["status"] == "relink" and planned["was"] == str(gone)  # the plan shows what it replaces
+    main(["skills", "install", "--target", str(tmp_path)])
+    assert f" (was {gone})" in capsys.readouterr().out
     run("skills", "install", "--target", str(tmp_path), "--yes", capsys=capsys)
     assert old.resolve() == (REPO / ".claude" / "skills" / "deck-builder").resolve()
 

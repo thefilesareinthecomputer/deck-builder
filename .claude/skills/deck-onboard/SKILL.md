@@ -63,9 +63,9 @@ way, every path from here on starts `workspace/` and is relative to the folder h
 
 Then install the CLI on their PATH, with their OK: a release pinned to its tag with that tag's
 `constraints.txt`, as the README's Install section shows (the newest version in `CHANGELOG.md`).
-From the clone that's `git -C <clone> fetch --tags`, `git -C <clone> show v<version>:constraints.txt >
-/tmp/deck-builder-constraints.txt`, then `uv tool install --reinstall "git+file://<clone>@v<version>" -c
-/tmp/deck-builder-constraints.txt`. Never `--editable`, and never without `-c`. Without uv, `pip install`
+From the clone that's one chained command, so a failed step stops it before the install:
+`c="$(mktemp)" && git -C <clone> fetch --tags && git -C <clone> show "v<version>:constraints.txt" > "$c" &&
+uv tool install --reinstall "git+file://<clone>@v<version>" -c "$c"`. Never `--editable`, and never without `-c`. Without uv, `pip install`
 the same tag with the same `-c` in a virtual environment; any Python 3.11 or later works. The subagents have no shell and run
 the engine through `deck-builder mcp`, so they need it. Confirm with `deck-builder doctor`, run from
 the folder they'll start Claude Code in: the `agent tools (mcp)` and `agent preflight` rows should be

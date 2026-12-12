@@ -56,10 +56,12 @@ From a clone, which stays on whatever branch it has checked out:
 
 ```bash
 V=0.3.0
-git -C <clone> fetch --tags
-git -C <clone> show "v$V:constraints.txt" > /tmp/deck-builder-constraints.txt
-uv tool install --reinstall "git+file://<clone>@v$V" -c /tmp/deck-builder-constraints.txt
+c="$(mktemp)" && git -C <clone> fetch --tags \
+  && git -C <clone> show "v$V:constraints.txt" > "$c" \
+  && uv tool install --reinstall "git+file://<clone>@v$V" -c "$c"
 ```
+
+`mktemp` gives the pins a file only you can write, and the `&&` chain stops before the install if the tag or its `constraints.txt` can't be read, so nothing installs without its pins.
 
 Then, optionally, `deck-builder skills install --yes` links the skills and agents that ship with the release into `~/.claude`, so every Claude Code project has them.
 
