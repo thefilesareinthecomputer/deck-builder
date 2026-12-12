@@ -2,39 +2,19 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.3.0 - 2026-12-12
 
-### Upgrading
+### Upgrading from 0.2.0
 
 - Install releases pinned to their tag with that tag's `constraints.txt`, as the README's Install section shows; a plain `uv tool install .` resolves the newest version of every dependency instead of the tested ones. Releases from this one on have `constraints.txt`.
 - If you linked the skills with `skills install` before, run `deck-builder skills install --yes` once after installing this release: it replaces the old links into the clone with links into the installed package. Links that aren't from `skills install` are still left alone.
 - Drop editable installs (`--editable`). To have the agents use a clone's working tree, start Claude Code with the clone's `.venv/bin` first on PATH, as the README's Development section shows.
-
-### Changed
-
-- Releases follow one process for every uv tool: `develop` holds the next version as a dev release (`0.3.0.dev1`), every merge to `main` is a release, and CI then tags `v<version>` and publishes it. CI refuses a pull request into `develop` without a `.devN` version, and one into `main` without a higher final version or with a `constraints.txt` that doesn't match `uv.lock`. CONTRIBUTING has a Releases section with the steps.
-- The skills and agents ship in the package, and `skills install` links the copy the installed engine came with, from any folder, so they always match the engine. It replaces a link an earlier `skills install` made, even one whose target is gone.
-- The version lives only in `pyproject.toml`; `--version`, the MCP server and generated kits read it from the installed package.
-- One uv version for the repo: `[tool.uv] required-version` in `pyproject.toml`, and the same version pinned in CI.
-- `doctor` and the CLI's reinstall messages give the pinned install command instead of an editable one, and `doctor` no longer calls an installed release stale because the clone is on a dev version.
-- deck-builder refuses to start on anything but macOS and Linux, and says why: rendering needs LibreOffice or PowerPoint for Mac with poppler, and `skills install` uses symlinks. On Windows it runs under WSL.
-
-- The example deck `init` puts in a new workspace is now `how-it-works`, a 14-slide tour of deck-builder itself: how a deck is written, what `check` does, how brands work and how Claude Code helps. It uses the same layouts as the `quarterly-review` example it replaces, so its `deck.md` still shows each one. Workspaces that already have `quarterly-review` keep it; the next `init` adds `how-it-works` beside it.
-- `docs workflow` opens with one map of where everything lives, every path starting `workspace/` from the folder holding `deck-builder.toml`: the inputs the user supplies, the files agents stage before a build (`deck.md`, data, `outline.md`, `storyboard.md`, drafts, `workspace/scratch/<deck>/` and `workspace/scratch/brand-<slug>/`), and what the engine writes. AGENTS.md, the skills, the agents and `docs agents` point to it, and say that the main agent copies the user's images and brand files into the workspace, since the subagents write text files only.
-- The agent instructions agree with each other: one loop cap everywhere (`check` at most twice, nothing fixed after the second run), one rule for a layout the brand lacks (the closest layout, said in the report), a validator rewrite of the user's own line goes to the user first, kit-caused contrast warnings no longer force a send-back, the adopt path names who renames `tokens.yaml` keys, and the re-brand steps keep engine output out of a deck's `source/` folder.
-- `--help` says where things land: the top level has a start-here block, the exit codes and the workspace layout; `check --render`, `build`, `render`, `init --dir`, `fix-text` (in place) and `brand --force` (backup first) state their output paths, and `brand` names what each action needs. The MCP `import` tool no longer reads as writing into `workspace/out/`, and the MCP refusals say what to do instead.
-- Work moves to `develop`, now the default branch. `main` changes only through a pull request, with CodeQL gating the merge, and neither branch can be force-pushed or deleted. Dependabot waits 7 days after a release before proposing it (security fixes excepted), groups minor and patch updates, and groups security fixes. CONTRIBUTING has a Branches section.
-
-### Fixed
-
-- Summaries say `1 slide`, not `1 slides`, in `check`, `build`, `convert`, `import`, `check --trim` and the `render --slides` refusal.
 
 ### Added
 
 - `check` warns `UNKNOWN_KEY` for a front matter key deck-builder doesn't read, and names the key it was likely meant to be (`layout:` in the front matter suggests `default_layout`), and `IGNORED_TEXT` for text above the first slide heading, such as a `# Title` line, which no slide holds. Both used to be dropped without a word. An HTML comment above the first slide stays an author's note.
 - `docs deck-md` has a complete small deck to copy, with a `title` slide, and says the `<-` notes in its annotated example aren't part of the format.
 - A slide with no layout says which line to add: `default_layout: content` in the front matter, or `layout: <name>` under the heading.
-
 - `doctor` checks what an update leaves behind: an installed tool older than the clone it runs in (or than the agents' MCP server), agents `skills install` hasn't linked yet, and brand kits another version generated. Pygments is in its package list.
 - README: an Updating section with the steps for each machine after a new version, and how to upgrade a kit.
 - `CONTRIBUTING.md`, issue forms for bugs and feature requests, a pull request template, and `SECURITY.md`, which says how to report a vulnerability privately.
@@ -59,6 +39,17 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
+- Releases follow one process for every uv tool: `develop` holds the next version as a dev release (`0.3.0.dev1`), every merge to `main` is a release, and CI then tags `v<version>` and publishes it. CI refuses a pull request into `develop` without a `.devN` version, and one into `main` without a higher final version or with a `constraints.txt` that doesn't match `uv.lock`. CONTRIBUTING has a Releases section with the steps.
+- The skills and agents ship in the package, and `skills install` links the copy the installed engine came with, from any folder, so they always match the engine. It replaces a link an earlier `skills install` made, even one whose target is gone.
+- The version lives only in `pyproject.toml`; `--version`, the MCP server and generated kits read it from the installed package.
+- One uv version for the repo: `[tool.uv] required-version` in `pyproject.toml`, and the same version pinned in CI.
+- `doctor` and the CLI's reinstall messages give the pinned install command instead of an editable one, and `doctor` no longer calls an installed release stale because the clone is on a dev version.
+- deck-builder refuses to start on anything but macOS and Linux, and says why: rendering needs LibreOffice or PowerPoint for Mac with poppler, and `skills install` uses symlinks. On Windows it runs under WSL.
+- The example deck `init` puts in a new workspace is now `how-it-works`, a 14-slide tour of deck-builder itself: how a deck is written, what `check` does, how brands work and how Claude Code helps. It uses the same layouts as the `quarterly-review` example it replaces, so its `deck.md` still shows each one. Workspaces that already have `quarterly-review` keep it; the next `init` adds `how-it-works` beside it.
+- `docs workflow` opens with one map of where everything lives, every path starting `workspace/` from the folder holding `deck-builder.toml`: the inputs the user supplies, the files agents stage before a build (`deck.md`, data, `outline.md`, `storyboard.md`, drafts, `workspace/scratch/<deck>/` and `workspace/scratch/brand-<slug>/`), and what the engine writes. AGENTS.md, the skills, the agents and `docs agents` point to it, and say that the main agent copies the user's images and brand files into the workspace, since the subagents write text files only.
+- The agent instructions agree with each other: one loop cap everywhere (`check` at most twice, nothing fixed after the second run), one rule for a layout the brand lacks (the closest layout, said in the report), a validator rewrite of the user's own line goes to the user first, kit-caused contrast warnings no longer force a send-back, the adopt path names who renames `tokens.yaml` keys, and the re-brand steps keep engine output out of a deck's `source/` folder.
+- `--help` says where things land: the top level has a start-here block, the exit codes and the workspace layout; `check --render`, `build`, `render`, `init --dir`, `fix-text` (in place) and `brand --force` (backup first) state their output paths, and `brand` names what each action needs. The MCP `import` tool no longer reads as writing into `workspace/out/`, and the MCP refusals say what to do instead.
+- Work moves to `develop`, now the default branch. `main` changes only through a pull request, with CodeQL gating the merge, and neither branch can be force-pushed or deleted. Dependabot waits 7 days after a release before proposing it (security fixes excepted), groups minor and patch updates, and groups security fixes. CONTRIBUTING has a Branches section.
 - A dependency missing from the install (a pull that added one, without a reinstall) stops every command with the package's name and the reinstall to run, instead of a traceback. The agents' MCP server reports any runtime package its own install can't import, and `doctor` shows that, or why the server didn't start, with the reinstall command.
 - `UNKNOWN_LAYOUT` says how a generated kit gets a layout it lacks: `brand init --force` for one added since the kit was generated, or `generate.layout_set` for one outside its set. An image in a field or body the layout has no slot for names the layouts that have one.
 - An image shown whole uses its full box even when it has transparent pixels, such as the shadow of a window capture; only logos keep to 60% of a large box.
@@ -80,9 +71,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Fixed
 
+- Summaries say `1 slide`, not `1 slides`, in `check`, `build`, `convert`, `import`, `check --trim` and the `render --slides` refusal.
 - A render where LibreOffice fails without a word (as it does inside an agent's command sandbox) said only "LibreOffice didn't produce a PDF:". It now gives the exit code and the next step: build and check without `--render`, then run `deck-builder render` outside the sandbox.
 - Kits generated before 0.2.0 hold no record of what made them, so they never reported `KIT_STALE` and `doctor` called them current, although the 0.2.0 notes said they would. They now report it; adopted kits still never do.
-
 - `render --slides` with a number past the last slide, or below 1, used to report success with nothing rendered; it now refuses with the deck's slide count. A `dpi` outside 48 to 300 (the MCP tool's range) and a `contact_batch` under 1 are refused; `--dpi 0` used to fall back to the default silently, and `--dpi 5000` wrote blank images.
 - Files a user hands over no longer crash a command with a traceback: a `deck.md` or CSV that isn't UTF-8 (such as Excel's plain CSV export), a damaged `.xlsx` given as `--data`, a malformed `brand.yaml` for `brand init --from`, a `render` setting in `deck-builder.toml` that isn't a number, and a `.pptx` for `render` that isn't one each stop with a message naming the file. An image file that isn't really an image (a saved web page named `.png`) fails `check` with `ASSET_FORMAT` instead of crashing the build.
 - Front matter after a byte-order mark, or with spaces after a `---` fence, used to be dropped without a word; it's read now, and front matter with no closing `---` is reported as `PARSE`.
