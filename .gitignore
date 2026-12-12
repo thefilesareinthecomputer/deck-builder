@@ -13,6 +13,7 @@
 !/LICENSE
 !/pyproject.toml
 !/uv.lock
+!/constraints.txt
 !/src/
 !/tests/
 !/docs/

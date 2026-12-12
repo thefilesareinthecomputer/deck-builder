@@ -593,23 +593,24 @@ def _pages(spec: str | None) -> list[int] | None:
 
 
 def skills_cmd(args: argparse.Namespace) -> Result:
-    clone = skills.find_clone(Path.cwd())
+    root = skills.source_root()
     if doctor.mcp_command() is None:  # the agents reach the engine only through `deck-builder mcp`
-        raise EnvError(f"deck-builder isn't on PATH, and the agents need it for their tools; install it first: "
-                       f"uv tool install --editable {clone}")
+        raise EnvError(f"deck-builder isn't on PATH, and the agents need it for their tools; install a release "
+                       f"first: {doctor.install_hint()}")
     target = Path(args.target).expanduser() if args.target else Path("~/.claude").expanduser()
-    links = skills.plan(clone, target)
+    links = skills.plan(root, target)
     if args.yes:
         skills.apply(links)
     r = Result(command="skills install", data={
-        "clone": str(clone), "target": str(target), "applied": bool(args.yes),
-        "links": [{"source": str(x.source), "target": str(x.target), "status": x.status} for x in links]})
+        "source": str(root), "target": str(target), "applied": bool(args.yes),
+        "links": [{"source": str(x.source), "target": str(x.target), "status": x.status,
+                   **({"was": x.was} if x.was else {})} for x in links]})
     for x in links:
         if x.status == "conflict":
-            r.add(Issue("SKILL_CONFLICT", f"{x.target} exists and isn't a link to this clone; left as is",
+            r.add(Issue("SKILL_CONFLICT", f"{x.target} exists and isn't a link skills install made; left as is",
                         severity="warning"))
-    lines = [f"{x.status:<9} {x.target} -> {x.source}" for x in links]
-    if not args.yes and any(x.status == "create" for x in links):
+    lines = [f"{x.status:<9} {x.target} -> {x.source}" + (f" (was {x.was})" if x.was else "") for x in links]
+    if not args.yes and any(x.status in ("create", "relink") for x in links):
         lines.append("nothing changed; rerun with --yes to create these links")
     r.summary = "\n".join(lines)
     return r

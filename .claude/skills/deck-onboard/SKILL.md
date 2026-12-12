@@ -26,8 +26,8 @@ uv run deck-builder doctor
 `doctor` lists each requirement as `ok`, `missing`, `optional`, `unverified` or `stale`, with the install
 command after `fix:`, and ends with whether building is ready and which renderer will be used.
 If `uv` is missing, offer two paths and let them pick: install uv (https://docs.astral.sh/uv/, one
-command), or skip it with `pipx install .` (or `pip install .` in a virtual environment; Python
-3.11 or later). Without uv, run `deck-builder doctor` instead, and use `deck-builder` wherever a
+command), or skip it with `pip install` of a release tag with that tag's `constraints.txt` (`-c`) in a
+virtual environment, as step 2 describes (Python 3.11 or later). Without uv, run `deck-builder doctor` instead, and use `deck-builder` wherever a
 step below says `uv run deck-builder`; the step 2 install is then already done. Offer the install
 command for anything missing and wait for the user to run it or approve it. What each tool is for:
 
@@ -61,15 +61,18 @@ from the clone (it creates the folder if needed). Then work from that folder wit
 way, every path from here on starts `workspace/` and is relative to the folder holding
 `deck-builder.toml`.
 
-Then install the CLI on their PATH, with their OK: `uv tool install <clone>` (the most common
-setup; `--editable` only for someone changing the engine). Without uv, use `pipx install <clone>`,
-or `pip install <clone>` in a virtual environment; any Python 3.11 or later works. The subagents have no shell and run
+Then install the CLI on their PATH, with their OK: a release pinned to its tag with that tag's
+`constraints.txt`, as the README's Install section shows (the newest version in `CHANGELOG.md`).
+From the clone that's one chained command, so a failed step stops it before the install:
+`c="$(mktemp)" && git -C <clone> fetch --tags && git -C <clone> show "v<version>:constraints.txt" > "$c" &&
+uv tool install --reinstall "git+file://<clone>@v<version>" -c "$c"`. Never `--editable`, and never without `-c`. Without uv, `pip install`
+the same tag with the same `-c` in a virtual environment; any Python 3.11 or later works. The subagents have no shell and run
 the engine through `deck-builder mcp`, so they need it. Confirm with `deck-builder doctor`, run from
 the folder they'll start Claude Code in: the `agent tools (mcp)` and `agent preflight` rows should be
 `ok`. The preflight starts the server the way each agent file does, from that folder, so it fails
 when no `deck-builder.toml` is at or above it. To use the skills in their other Claude Code projects too,
-run `deck-builder skills install` from the clone, show them the plan it prints, and rerun with
-`--yes` after they agree.
+run `deck-builder skills install`, show them the plan it prints, and rerun with `--yes` after they
+agree. It links the skills and agents that ship with the installed release.
 
 ## 3. Choose a brand path
 
@@ -104,8 +107,9 @@ map of where their source files, drafts and built decks live.
 
 ## 5. Optional: use from other repos
 
-With the CLI installed (step 2), from the clone, `uv run deck-builder skills install` shows the
-links it would create in `~/.claude` for the skills and the agents; with their OK, rerun it with
-`--yes`. It refuses until `deck-builder` is on their PATH. The links point back at this clone, so a
-`git pull` here updates them everywhere. Other repos can keep their own `deck-builder.toml` with
+With the CLI installed (step 2), `deck-builder skills install` (the installed tool, not `uv run`,
+which would link the clone's working tree) shows the links it would create in `~/.claude` for the
+skills and the agents; with their OK, rerun it with `--yes`. It refuses until `deck-builder` is on
+their PATH. The links point into the installed release, so installing a newer release updates them
+everywhere. Other repos can keep their own `deck-builder.toml` with
 `brand_paths` pointing at their brand kits.

@@ -154,7 +154,7 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p = add("schema", "print a JSON Schema", commands.schema_cmd)
     p.add_argument("name", choices=["brand", "tokens", "manifest"],
                    help="brand.yaml, tokens.yaml, or a build's manifest.json")
-    p = add("skills", "link this clone's skills and agents into ~/.claude for other repos", commands.skills_cmd)
+    p = add("skills", "link the installed skills and agents into ~/.claude for other repos", commands.skills_cmd)
     p.add_argument("action", choices=["install"], help="install: link the skills and agents (needs --yes)")
     p.add_argument("--target", help="the Claude Code folder to link into (default: ~/.claude)")
     p.add_argument("--yes", action="store_true", help="create the links; without it, only show the plan")
@@ -195,14 +195,30 @@ def run(handler: Handler, args: argparse.Namespace) -> Result:
         return result
 
 
+def unsupported_platform() -> str | None:
+    """Why deck-builder can't run here, or None. It supports macOS and Linux: rendering drives LibreOffice or
+    PowerPoint for Mac and poppler's command-line tools, and the skills link with symlinks. A remote install
+    runs no install script, so the refusal is made here, at startup."""
+    if sys.platform in ("darwin", "linux"):
+        return None
+    return (f"error: deck-builder supports macOS and Linux, not {sys.platform}: rendering needs LibreOffice or "
+            "PowerPoint for Mac with poppler, and `skills install` links files with symlinks. On Windows, run it "
+            "under WSL (Windows Subsystem for Linux).")
+
+
 def main(argv: list[str] | None = None) -> int:
+    refusal = unsupported_platform()
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return EXIT_ENV
     try:
         ap, handlers = build_parser()
-    except ModuleNotFoundError as e:  # pulled a version with a new dependency, but didn't reinstall the tool
+    except ModuleNotFoundError as e:  # updated the code, but didn't reinstall the tool
         package = (e.name or "a required").split(".")[0]
         print(f"error: this install of deck-builder is missing the {package!r} package, which this version of the "
-              "code needs. Reinstall from the clone: `uv tool install --reinstall .` (`uv tool install --editable "
-              "--reinstall .` for an editable install), or `uv sync` when you run it with `uv run`.",
+              "code needs. Reinstall the release with its constraints, as the README's Updating section shows "
+              "(`uv tool install --reinstall git+<repo>@v<version> -c <that tag's constraints.txt>`), or run "
+              "`uv sync` when you run it with `uv run` in a clone.",
               file=sys.stderr)
         return EXIT_ENV
     args = ap.parse_args(argv)
