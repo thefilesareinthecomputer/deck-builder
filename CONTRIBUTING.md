@@ -49,7 +49,7 @@ A pull request says what changed and why, how you tested it (the commands and th
 
 ## Branches
 
-Work happens on `develop`, the default branch, and pull requests target it. `main` holds releases and changes only through a pull request from `develop`, for everyone, admins included; CodeQL must report no high or critical security alert and no error-level alert before it merges. Neither branch can be force-pushed or deleted. Dependabot opens its updates against `develop`, each at least 7 days after its release except security fixes, and they reach `main` with the next release. Dependabot updates `uv.lock` but not `constraints.txt`, so after merging its pull requests, regenerate `constraints.txt` on `develop` (the command is under Releases).
+Work happens on `develop`, the default branch, and pull requests target it. `main` holds releases and changes only through a pull request from `develop`, for everyone, admins included; CodeQL must report no high or critical security alert and no error-level alert before it merges. Neither branch can be force-pushed or deleted. Release tags (`v*`) can be created but never moved or deleted, by anyone, since every pinned install trusts its tag. Dependabot opens its updates against `develop`, each at least 7 days after its release except security fixes, and they reach `main` with the next release. Dependabot updates `uv.lock` but not `constraints.txt`, so after merging its pull requests, regenerate `constraints.txt` on `develop` (the command is under Releases).
 
 There's no hotfix branch. For an urgent fix, revert or finish the unready work on `develop`, make the fix there, and release at once.
 
