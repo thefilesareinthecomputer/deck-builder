@@ -342,8 +342,9 @@ CODES: dict[str, tuple[str, str]] = {
         "Rebuild the deck before trusting this render.",
     ),
     "SKILL_CONFLICT": (
-        "`skills install` found a file or folder where it would put a link, and left it alone.",
-        "Remove or rename the existing skill or agent if this clone's version should replace it, then rerun.",
+        "`skills install` found a file, folder or other link where it would put its own link, and left it alone.",
+        "Remove or rename the existing skill or agent if the installed deck-builder's version should replace it, "
+        "then rerun.",
     ),
 }
 

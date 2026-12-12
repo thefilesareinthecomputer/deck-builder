@@ -1,10 +1,13 @@
-"""`skills install`: link this clone's skills and agent into another Claude Code setup.
+"""`skills install`: link the skills and agents this engine was installed with into a Claude Code setup.
 
-Links, never copies, so a `git pull` in the clone updates every repo that uses them. Changes nothing
-without --yes, and never replaces an existing file or folder.
+They ship in the package (`deck_builder/claude/`), so a link always matches the installed engine, and an
+update that reinstalls the tool updates every repo that uses them. Run from source (`uv run` or `uv sync`
+in a clone), the engine links the clone's own `.claude/`. Changes nothing without --yes, never replaces a
+file or folder, and replaces only a link an earlier `skills install` made.
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,24 +22,37 @@ AGENTS = ("deck-builder-agent.md", "deck-brand-agent.md", "deck-decomposer-agent
 class Link:
     source: Path
     target: Path
-    status: str  # create | linked | conflict
+    status: str  # create | linked | relink | conflict
 
 
-def find_clone(start: Path) -> Path:
-    """The clone above start, else the clone this engine runs from (an editable install or `uv run --project`)."""
-    for d in [start, *start.parents, Path(__file__).resolve().parents[2]]:
-        if (d / ".claude" / "skills" / "deck-builder" / "SKILL.md").is_file():
-            return d
-    raise EnvError("run this from inside a deck-builder clone; its .claude/ folder holds the skills to link")
+def source_root() -> Path:
+    """The folder holding `skills/` and `agents/`: the installed package's copy, else, run from source, the
+    clone's `.claude/` beside `src/`."""
+    package = Path(__file__).resolve().parent
+    for root in (package / "claude", package.parents[1] / ".claude"):
+        if (root / "skills" / "deck-builder" / "SKILL.md").is_file():
+            return root
+    raise EnvError(f"this install of deck-builder has no skills to link (looked in {package / 'claude'}); "
+                   "reinstall a release as the README's Install section shows")
 
 
-def plan(clone: Path, target: Path) -> list[Link]:
+def _ours(dst: Path) -> bool:
+    """A link an earlier `skills install` made: it points at <...>/claude/skills/<name> or
+    <...>/.claude/agents/<name>, from a package or a clone, even if that folder is gone now."""
+    parts = Path(os.readlink(dst)).parts
+    return len(parts) >= 3 and parts[-1] == dst.name and parts[-2] == dst.parent.name \
+        and parts[-3] in ("claude", ".claude")
+
+
+def plan(root: Path, target: Path) -> list[Link]:
     links = []
-    pairs = [(clone / ".claude" / "skills" / s, target / "skills" / s) for s in SKILLS]
-    pairs += [(clone / ".claude" / "agents" / a, target / "agents" / a) for a in AGENTS]
+    pairs = [(root / "skills" / s, target / "skills" / s) for s in SKILLS]
+    pairs += [(root / "agents" / a, target / "agents" / a) for a in AGENTS]
     for src, dst in pairs:
         if dst.is_symlink() and dst.resolve() == src.resolve():
             status = "linked"
+        elif dst.is_symlink() and _ours(dst):
+            status = "relink"
         elif dst.exists() or dst.is_symlink():
             status = "conflict"
         else:
@@ -47,7 +63,9 @@ def plan(clone: Path, target: Path) -> list[Link]:
 
 def apply(links: list[Link]) -> None:
     for link in links:
-        if link.status == "create":
+        if link.status in ("create", "relink"):
+            if link.status == "relink":
+                link.target.unlink()
             link.target.parent.mkdir(parents=True, exist_ok=True)
             link.target.symlink_to(link.source, target_is_directory=link.source.is_dir())
             link.status = "linked"

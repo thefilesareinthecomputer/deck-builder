@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib
 import importlib.metadata as md
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,9 @@ from deck_builder.qa import tools
 IMPORTS = {"python-pptx": "pptx", "pyyaml": "yaml", "openpyxl": "openpyxl", "defusedxml": "defusedxml",
            "jsonschema": "jsonschema", "pillow": "PIL", "pygments": "pygments"}
 PACKAGES = tuple(IMPORTS)
+# Where releases are installed from: the tag, and the tag's constraints.txt (the lock's run-time pins)
+REPO = "https://github.com/thefilesareinthecomputer/deck-builder"
+RAW = "https://raw.githubusercontent.com/thefilesareinthecomputer/deck-builder"
 SERVER = "deck-builder"  # the MCP server name the agent files declare
 MCP_HELLO = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
              {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]
@@ -51,10 +55,20 @@ def automation_permission() -> Check:
     return Check("powerpoint automation", "ok", "PowerPoint answered")
 
 
-def install_hint(reinstall: bool = False) -> str:
-    clone = Path(__file__).resolve().parents[2]
-    flags = "--editable --reinstall" if reinstall else "--editable"
-    return f"uv tool install {flags} {clone if (clone / 'pyproject.toml').is_file() else '<clone>'}"
+def is_release(version: str) -> bool:
+    """A release version (X.Y.Z), not a dev build from `develop` (X.Y.Z.devN)."""
+    return re.fullmatch(r"\d+\.\d+\.\d+", version) is not None
+
+
+def install_hint(reinstall: bool = False, version: str | None = None) -> str:
+    """The README's install command for a release, pinned with that release's constraints.txt. Without a
+    release version (this process runs a dev build), it shows the placeholder to fill in from the changelog."""
+    from deck_builder import __version__
+
+    version = version or __version__
+    v = version if is_release(version) else "<version>"
+    flags = "--reinstall " if reinstall else ""
+    return f"uv tool install {flags}git+{REPO}@v{v} -c {RAW}/v{v}/constraints.txt"
 
 
 def missing_imports() -> list[str]:
@@ -225,14 +239,20 @@ def clone_version(start: Path) -> str | None:
 
 
 def install_version(running: str, served: str | None, clone: str | None) -> Check:
-    """After a pull, the installed tool keeps running the old version until it's reinstalled. Compare what
-    this process runs, what the agents' `deck-builder mcp` runs, and the clone doctor was started in."""
+    """After an update, the installed tool keeps running the old release until it's reinstalled. Compare what
+    this process runs, what the agents' `deck-builder mcp` runs, and the clone doctor was started in. A clone
+    on `develop` holds a dev build (X.Y.Z.devN), which `uv run` runs while the installed tool stays on its
+    release, so only a clone checked out at a release is a version to match."""
     target = clone or running
+    if not is_release(target):
+        return Check("install version", "ok", f"{served or running}; {'the clone' if clone else 'this process'} "
+                     f"is {target}, a dev build, and the installed tool stays on its release")
     behind = sorted({v for v in (running, served) if v and v != target})
     if not behind:
         return Check("install version", "ok", running)
-    return Check("install version", "stale", f"the installed deck-builder is {', '.join(behind)}; the clone is "
-                 f"{target}", "from the clone: uv tool install --reinstall . (add --editable for an editable install)")
+    where = "the clone is at" if clone else "this process runs"
+    return Check("install version", "stale", f"the installed deck-builder is {', '.join(behind)}; {where} {target}",
+                 install_hint(reinstall=True, version=target))
 
 
 def linked_agents(target: Path) -> Check:

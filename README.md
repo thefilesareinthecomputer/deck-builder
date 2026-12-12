@@ -42,13 +42,28 @@ You write the content, and deck-builder puts it into your PowerPoint template, s
 
 You need Python 3.11 or later and [uv](https://docs.astral.sh/uv/) (or pipx, below). Rendering also needs poppler and LibreOffice; `deck-builder doctor` tells you what's missing.
 
+Install a release, pinned to its tag, so `deck-builder` is on your PATH for you and for Claude Code's agents. Pick the newest version in the [changelog](CHANGELOG.md); releases from v0.3.0 on can be installed this way.
+
+From GitHub, with no clone:
+
 ```bash
-git clone https://github.com/thefilesareinthecomputer/deck-builder.git && cd deck-builder
-uv tool install .                     # deck-builder on your PATH, for you and for Claude Code's agents
-deck-builder skills install --yes     # optional: the skills and agents in every Claude Code project
+V=0.3.0   # the release to install
+uv tool install "git+https://github.com/thefilesareinthecomputer/deck-builder@v$V" \
+  -c "https://raw.githubusercontent.com/thefilesareinthecomputer/deck-builder/v$V/constraints.txt"
 ```
 
-`pipx install .` works without uv. To try it without installing, run `uv run deck-builder ...` in the clone. Use `--editable` if you're working on the engine.
+From a clone, which stays on whatever branch it has checked out:
+
+```bash
+V=0.3.0
+git -C <clone> fetch --tags
+git -C <clone> show "v$V:constraints.txt" > /tmp/deck-builder-constraints.txt
+uv tool install --reinstall "git+file://<clone>@v$V" -c /tmp/deck-builder-constraints.txt
+```
+
+Then, optionally, `deck-builder skills install --yes` links the skills and agents that ship with the release into `~/.claude`, so every Claude Code project has them.
+
+Why the `-c`: `uv tool install` ignores `uv.lock` and would resolve the newest version of every dependency. `constraints.txt` at the tag holds the versions that release was tested with. Don't install with `-e` (`--editable`): an editable install runs from the source folder, so a branch switch, an edit or a moved folder changes or breaks the tool, and harnesses that sandbox tools refuse it. To try deck-builder without installing it, run `uv run deck-builder ...` in a clone.
 
 ## Quick start
 
@@ -62,7 +77,7 @@ This checks, builds and renders the example deck, a short tour of how deck-build
 
 ## How to drive this repo's CLI
 
-Claude Code's agents usually run these commands for you, but every one works by hand. Run them from your workspace folder, the one `init` made, so `deck-builder` finds its `deck-builder.toml`. The one exception is `skills install`, which runs in the clone.
+Claude Code's agents usually run these commands for you, but every one works by hand. Run them from your workspace folder, the one `init` made, so `deck-builder` finds its `deck-builder.toml`. The one exception is `skills install`, which runs from any folder.
 
 | Command | What it does |
 |---|---|
@@ -212,17 +227,14 @@ The agents can't run shell commands. They reach the engine only through its MCP 
 
 ## Updating
 
-The current release is v0.2.0; the [changelog](CHANGELOG.md) lists each release. On each machine:
+The [changelog](CHANGELOG.md) lists each release. An update is the install command from Install with the new version; a rollback is the same with an older one. On each machine:
 
-1. Commit or stash your changes in the clone, then `git pull`.
-2. Reinstall: `uv tool install --reinstall .` (add `--editable` for an editable install, or use `pipx install --force .`).
-3. If you use the skills in other projects, rerun `deck-builder skills install --yes`, then restart open Claude Code sessions.
-4. Run `deck-builder doctor`. It flags an outdated install, unlinked agents and kits made by an older version.
-5. Read the release's "Upgrading" notes, then run `deck-builder check` on your decks.
+1. Run either install command with the new `V`, adding `--reinstall` to the GitHub one. Always pass `-c`: a reinstall without it drops every pin. `uv tool upgrade` never moves to a new tag, so it doesn't update a release.
+2. Run `deck-builder skills install --yes` once if you linked the skills before v0.3.0, when they were linked from the clone. The links point into the installed tool, so later updates keep them current, and `doctor` says when they need relinking. Then restart open Claude Code sessions.
+3. Run `deck-builder doctor`. It flags an outdated install, unlinked agents and kits made by an older version.
+4. Read the release's "Upgrading" notes, then run `deck-builder check` on your decks.
 
 Older brand kits keep working without the new layouts. `deck-builder brand init <slug> --force` upgrades a kit from its `brand.yaml`, replacing tuned budgets and template edits; it backs the kit up to `backups/` first and lists the budgets that changed. To try it on a copy, run `deck-builder brand copy <slug> <slug>-next` first. Upgrades never change adopted kits, and a rebuild won't overwrite a hand-edited `.pptx` without `--force`.
-
-To pin a version: `uv tool install git+https://github.com/thefilesareinthecomputer/deck-builder@v0.2.0`.
 
 ## Development
 
@@ -234,6 +246,16 @@ uv run pytest -m render                # the render tier only
 uv run ruff check && uv run mypy
 uv run python scripts/readme_images.py # regenerate the images in this README
 ```
+
+In a clone, `uv run deck-builder ...` runs the working tree, and the installed tool stays on its release. The agents start their tools with `deck-builder mcp` from PATH, so to have them use the working tree too, run `uv sync`, then start Claude Code with the clone's environment first on PATH: `PATH="$PWD/.venv/bin:$PATH" claude`. `doctor` then warns that the agents run the clone's code.
+
+To test a build of `develop` as an installed tool before a release, from a clean tree (no uncommitted or untracked files):
+
+```bash
+test -z "$(git status --porcelain)" && uv tool install --reinstall . -c constraints.txt
+```
+
+Its `deck-builder --version` shows the `.devN` version. Reinstall a release from Install to go back.
 
 The demo brands in `tests/fixtures/demo-brands/` are the test and showcase brands. Releases follow the [release checklist](docs/release-checklist.md).
 

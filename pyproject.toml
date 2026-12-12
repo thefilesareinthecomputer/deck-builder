@@ -1,6 +1,6 @@
 [project]
 name = "deck-builder"
-version = "0.2.0"
+version = "0.3.0.dev1"
 description = "Deterministic, template-driven builder for editable PowerPoint decks from markdown or spreadsheets"
 readme = "README.md"
 license = "MIT"
@@ -45,6 +45,17 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/deck_builder"]
+
+# The skills and agents ship in the package, so `skills install` links the copy that matches the
+# installed engine rather than whatever branch a clone has checked out.
+[tool.hatch.build.targets.wheel.force-include]
+".claude/skills" = "deck_builder/claude/skills"
+".claude/agents" = "deck_builder/claude/agents"
+
+[tool.uv]
+# The one uv this repo locks and builds with (CI pins the same version in setup-uv). A uv outside
+# this range refuses to write the lock, so the lock never changes format behind CI's back.
+required-version = ">=0.13.13,<0.14"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

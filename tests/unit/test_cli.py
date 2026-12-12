@@ -15,11 +15,31 @@ def run(capsys, *argv):
     return code, out.out, out.err
 
 
-def test_version(capsys):
+def test_version_is_the_packages_metadata_version(capsys):
+    """pyproject.toml is the one place the version lives; the code reads the installed metadata."""
+    from importlib.metadata import version
+
+    assert __version__ == version("deck-builder")
     with pytest.raises(SystemExit) as e:
         main(["--version"])
     assert e.value.code == 0
-    assert __version__ in capsys.readouterr().out
+    assert capsys.readouterr().out == f"deck-builder {__version__}\n"
+
+
+@pytest.mark.parametrize("platform", ["win32", "cygwin"])
+def test_an_unsupported_os_is_refused_at_startup_with_why(capsys, monkeypatch, platform):
+    monkeypatch.setattr(sys, "platform", platform)
+    code, out, err = run(capsys, "docs")
+    assert code == EXIT_ENV and out == ""
+    assert err.startswith(f"error: deck-builder supports macOS and Linux, not {platform}: ") and "WSL" in err
+
+
+@pytest.mark.parametrize("platform", ["darwin", "linux"])
+def test_macos_and_linux_run(monkeypatch, platform):
+    from deck_builder.cli import unsupported_platform
+
+    monkeypatch.setattr(sys, "platform", platform)
+    assert unsupported_platform() is None
 
 
 def test_no_command_prints_help_and_exits_2(capsys):

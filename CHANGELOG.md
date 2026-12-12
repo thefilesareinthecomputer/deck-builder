@@ -4,7 +4,20 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## Unreleased
 
+### Upgrading
+
+- Install releases pinned to their tag with that tag's `constraints.txt`, as the README's Install section shows; a plain `uv tool install .` resolves the newest version of every dependency instead of the tested ones. Releases from this one on have `constraints.txt`.
+- If you linked the skills with `skills install` before, run `deck-builder skills install --yes` once after installing this release: it replaces the old links into the clone with links into the installed package. Links that aren't from `skills install` are still left alone.
+- Drop editable installs (`--editable`). To have the agents use a clone's working tree, start Claude Code with the clone's `.venv/bin` first on PATH, as the README's Development section shows.
+
 ### Changed
+
+- Releases follow one process for every uv tool: `develop` holds the next version as a dev release (`0.3.0.dev1`), every merge to `main` is a release, and CI then tags `v<version>` and publishes it. CI refuses a pull request into `develop` without a `.devN` version, and one into `main` without a higher final version or with a `constraints.txt` that doesn't match `uv.lock`. CONTRIBUTING has a Releases section with the steps.
+- The skills and agents ship in the package, and `skills install` links the copy the installed engine came with, from any folder, so they always match the engine. It replaces a link an earlier `skills install` made, even one whose target is gone.
+- The version lives only in `pyproject.toml`; `--version`, the MCP server and generated kits read it from the installed package.
+- One uv version for the repo: `[tool.uv] required-version` in `pyproject.toml`, and the same version pinned in CI.
+- `doctor` and the CLI's reinstall messages give the pinned install command instead of an editable one, and `doctor` no longer calls an installed release stale because the clone is on a dev version.
+- deck-builder refuses to start on anything but macOS and Linux, and says why: rendering needs LibreOffice or PowerPoint for Mac with poppler, and `skills install` uses symlinks. On Windows it runs under WSL.
 
 - The example deck `init` puts in a new workspace is now `how-it-works`, a 14-slide tour of deck-builder itself: how a deck is written, what `check` does, how brands work and how Claude Code helps. It uses the same layouts as the `quarterly-review` example it replaces, so its `deck.md` still shows each one. Workspaces that already have `quarterly-review` keep it; the next `init` adds `how-it-works` beside it.
 - `docs workflow` opens with one map of where everything lives, every path starting `workspace/` from the folder holding `deck-builder.toml`: the inputs the user supplies, the files agents stage before a build (`deck.md`, data, `outline.md`, `storyboard.md`, drafts, `workspace/scratch/<deck>/` and `workspace/scratch/brand-<slug>/`), and what the engine writes. AGENTS.md, the skills, the agents and `docs agents` point to it, and say that the main agent copies the user's images and brand files into the workspace, since the subagents write text files only.

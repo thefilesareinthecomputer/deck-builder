@@ -15,7 +15,9 @@ uv run pytest
 uv run deck-builder doctor
 ```
 
-The render tier of the tests needs LibreOffice and poppler, and `doctor` tells you if either is missing. To run the tool and the agents' MCP server straight from your clone, install it with `uv tool install --editable .`, and run that again with `--reinstall` after a pull that adds a dependency.
+The render tier of the tests needs LibreOffice and poppler, and `doctor` tells you if either is missing. The repo names one uv version: `[tool.uv] required-version` in `pyproject.toml` and `UV_VERSION` in CI, so a lock is never written by another uv.
+
+`uv run deck-builder ...` runs your working tree; the installed tool stays on its release. To have the agents' MCP server run your working tree too, start Claude Code with the clone's environment first on PATH: `PATH="$PWD/.venv/bin:$PATH" claude`. Don't install with `--editable`; the README's Development section says why, and how to install a test build of `develop`.
 
 ## What every change needs
 
@@ -43,11 +45,31 @@ Docs, comments and commit messages follow the writing rules in `deck-builder doc
 
 ## Pull requests
 
-A pull request says what changed and why, how you tested it (the commands and their results), and which issue it closes. Add before and after renders for a visual change. CI has to pass: lint, test, render and audit. Releases follow the [release checklist](docs/release-checklist.md).
+A pull request says what changed and why, how you tested it (the commands and their results), and which issue it closes. Add before and after renders for a visual change. CI has to pass: lint, test, render, audit and the version check. Releases are under Releases below.
 
 ## Branches
 
-Work happens on `develop`, the default branch, and pull requests target it. `main` holds releases and changes only through a pull request from `develop`, for everyone, admins included; CodeQL must report no high or critical security alert and no error-level alert before it merges. Neither branch can be force-pushed or deleted. Dependabot opens its updates against `develop`, each at least 7 days after its release except security fixes, and they reach `main` with the next release.
+Work happens on `develop`, the default branch, and pull requests target it. `main` holds releases and changes only through a pull request from `develop`, for everyone, admins included; CodeQL must report no high or critical security alert and no error-level alert before it merges. Neither branch can be force-pushed or deleted. Dependabot opens its updates against `develop`, each at least 7 days after its release except security fixes, and they reach `main` with the next release. Dependabot updates `uv.lock` but not `constraints.txt`, so after merging its pull requests, regenerate `constraints.txt` on `develop` (the command is under Releases).
+
+There's no hotfix branch. For an urgent fix, revert or finish the unready work on `develop`, make the fix there, and release at once.
+
+## Releases
+
+`develop` holds the next version as a dev release (`0.3.0.dev1`), so a build from it is never mistaken for a release; CI refuses a pull request into `develop` whose version has no `.devN`. The version lives only in `pyproject.toml`, and `deck-builder --version` reads it from the installed package.
+
+Every merge to `main` is a release:
+
+1. Go through the [release checklist](docs/release-checklist.md), and record each manual check in the release pull request.
+2. Set the release version on `develop`: `uv version --bump stable` (`0.3.0.dev1` to `0.3.0`), or for a fix-only release, `uv version 0.2.1`. (`--bump patch` on a dev version skips ahead to `0.3.1`.)
+3. Make sure `constraints.txt` matches `uv.lock`:
+
+   ```bash
+   uv export --format requirements-txt --no-hashes --no-dev --no-emit-project --all-extras --no-header --quiet -o constraints.txt
+   ```
+
+4. Turn the changelog's Unreleased section into the version's heading, commit, and open a pull request from `develop` into `main`. CI refuses one whose version isn't a final version higher than `main`'s, or whose `constraints.txt` is out of date.
+5. Merge it with a merge commit (never squash or rebase, so `develop` stays equal to `main`) and the subject `Release: v<version> <summary>`. After every job passes, CI tags `v<version>` and publishes the GitHub release.
+6. Fast-forward `develop` to `main` (`git switch develop && git pull && git merge --ff-only origin/main`), then start the next version there: `uv version --bump minor --bump dev` (`0.3.0` to `0.4.0.dev1`), and commit it.
 
 ## Security
 

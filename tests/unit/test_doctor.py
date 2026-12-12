@@ -30,7 +30,9 @@ def test_doctor_reports_the_agents_mcp_server_answering(ws, capsys, monkeypatch)
 def test_doctor_says_how_to_install_the_cli_when_its_missing(ws, capsys, monkeypatch):
     monkeypatch.setattr("deck_builder.doctor.mcp_command", lambda: None)
     check = agent_check(ws, capsys)
-    assert check["status"] == "missing" and check["fix"].startswith("uv tool install --editable ")
+    assert check["status"] == "missing"
+    assert check["fix"].startswith("uv tool install git+https://github.com/thefilesareinthecomputer/deck-builder@v")
+    assert "/constraints.txt" in check["fix"] and "--editable" not in check["fix"]
 
 
 def test_render_backend_prefers_libreoffice_over_unverified_powerpoint():
@@ -121,12 +123,26 @@ def test_doctor_warns_from_the_mcp_servers_install_not_the_doctor_processs_own(w
 # ---------------------------------------------------------------- after an update
 
 
-def test_an_install_behind_the_clone_is_stale_with_the_reinstall_as_its_fix():
+def test_an_install_behind_the_clone_is_stale_with_the_pinned_reinstall_as_its_fix():
     assert doctor.install_version("0.2.0", "0.2.0", "0.2.0").status == "ok"
     assert doctor.install_version("0.2.0", None, None).status == "ok"  # not in a clone, no MCP server
     behind = doctor.install_version("0.2.0", "0.1.0", "0.2.0")  # the agents' tool wasn't reinstalled
-    assert behind.status == "stale" and "0.1.0" in behind.detail and "--reinstall" in behind.fix
-    assert doctor.install_version("0.1.0", "0.1.0", "0.2.0").status == "stale"  # pulled, not reinstalled
+    assert behind.status == "stale" and behind.detail == "the installed deck-builder is 0.1.0; the clone is at 0.2.0"
+    assert behind.fix == ("uv tool install --reinstall git+https://github.com/thefilesareinthecomputer/deck-builder"
+                          "@v0.2.0 -c https://raw.githubusercontent.com/thefilesareinthecomputer/deck-builder/"
+                          "v0.2.0/constraints.txt")
+    assert doctor.install_version("0.1.0", "0.1.0", "0.2.0").status == "stale"  # checked out, not reinstalled
+
+
+def test_a_clone_on_develop_is_a_dev_build_and_the_installed_release_is_not_stale():
+    check = doctor.install_version("0.3.0.dev1", "0.2.0", "0.3.0.dev1")
+    assert check.status == "ok" and check.detail == ("0.2.0; the clone is 0.3.0.dev1, a dev build, and the "
+                                                     "installed tool stays on its release")
+
+
+def test_the_install_hint_never_names_a_dev_build_as_a_tag():
+    assert "@v<version> " in doctor.install_hint(version="0.3.0.dev1")
+    assert doctor.is_release("0.3.0") and not doctor.is_release("0.3.0.dev1") and not doctor.is_release("0.3")
 
 
 def test_the_clone_version_comes_from_its_own_pyproject(tmp_path):
