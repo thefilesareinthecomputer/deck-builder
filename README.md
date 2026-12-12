@@ -229,7 +229,7 @@ The agents can't run shell commands. They reach the engine only through its MCP 
 
 ## Updating
 
-The [changelog](CHANGELOG.md) lists each release. An update is the install command from Install with the new version; a rollback is the same with an older one. On each machine:
+The [changelog](CHANGELOG.md) lists each release. An update is the install command from Install with the new version; a rollback is the same with an older one, back to v0.3.0. Releases before v0.3.0 have no `constraints.txt`, so the command stops with an error and installs nothing; installing one of them means installing it unpinned, and its `skills install` links skills from a clone instead of the package, so run it again after. Release tags never move, so a version always installs the same code. On each machine:
 
 1. Run either install command with the new `V`, adding `--reinstall` to the GitHub one. Always pass `-c`: a reinstall without it drops every pin. `uv tool upgrade` never moves to a new tag, so it doesn't update a release.
 2. Run `deck-builder skills install --yes` once if you linked the skills before v0.3.0, when they were linked from the clone. The links point into the installed tool, so later updates keep them current, and `doctor` says when they need relinking. Then restart open Claude Code sessions.

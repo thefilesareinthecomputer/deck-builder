@@ -71,6 +71,14 @@ Every merge to `main` is a release:
 5. Merge it with a merge commit (never squash or rebase, so `develop` stays equal to `main`) and the subject `Release: v<version> <summary>`. After every job passes, CI tags `v<version>` and publishes the GitHub release.
 6. Fast-forward `develop` to `main` (`git switch develop && git pull && git merge --ff-only origin/main`), then start the next version there: `uv version --bump minor --bump dev` (`0.3.0` to `0.4.0.dev1`), and commit it.
 
+### When a release goes wrong
+
+Release tags never move and are never deleted (a ruleset enforces it, for admins too), so every fix goes forward.
+
+- **The build or release job fails before the tag exists:** re-run it when the failure was transient. When the fix needs a change, make it on `develop` and release it as the next patch version (`uv version 0.3.1`); the untagged version is skipped, since CI only accepts a version higher than `main`'s.
+- **The release job fails after GitHub created the tag:** the release is out, since installs come from the tag. Add any missing wheel or sdist with `gh release upload v<version> dist/*` from a local `uv build` of the tag.
+- **A release is bad:** revert or finish the unready work on `develop`, fix the problem there, and release a patch version (`uv version 0.3.1`, then steps 1 to 6). Say in the changelog which version to skip, and tell users to roll back by installing the previous tag, as the README's Updating section shows.
+
 ## Security
 
 Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) describes.
