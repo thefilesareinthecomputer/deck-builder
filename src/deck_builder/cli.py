@@ -236,5 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     if "error" in result.data and not as_json:
         code = result.data.get("code")
         print(f"error{' ' + code if code else ''}: {result.data['error']}", file=sys.stderr)
+        if code:
+            print(f"for the fix: deck-builder explain {code}", file=sys.stderr)
     emit(result, as_json)
     return result.exit_code

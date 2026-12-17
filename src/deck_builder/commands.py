@@ -679,7 +679,11 @@ def import_cmd(args: argparse.Namespace) -> Result:
     cfg = _cfg(args)
     src = Path(args.pptx)
     if src.suffix.lower() != ".pptx" or not src.is_file():
-        raise EnvError(f"import takes an existing .pptx file, not {src}")
+        if src.suffix.lower() in pipeline.FORMATS:
+            raise EnvError(f"import takes an existing .pptx file, not {src}; to make a .pptx from a deck file, "
+                           f"run `deck-builder build {src}`")
+        why = "it doesn't exist" if not src.exists() else f"it's a {src.suffix or 'file with no extension'}"
+        raise EnvError(f"import takes an existing .pptx file, not {src}: {why}")
     out = Path(args.out)
     if (out / "deck.md").exists() and not args.force:
         raise EnvError(f"{out / 'deck.md'} exists; pass --force to replace it")
@@ -743,7 +747,8 @@ def render_cmd(args: argparse.Namespace) -> Result:
         raise EnvError(f"render takes a built .pptx, not {pptx.name}; run `deck-builder check {pptx} --render` "
                        "to build and render a deck in one step")
     if not pptx.is_file():
-        raise EnvError(f"not found: {pptx}")
+        raise EnvError(f"not found: {pptx}; build it first, or build and render in one step with "
+                       "`deck-builder check <deck> --render`")
     if pptx.suffix.lower() != ".pptx":
         raise EnvError(f"render takes a .pptx file, not {pptx.suffix or 'a file with no extension'}")
     r = Result(command="render", data={"input": str(pptx)})
@@ -819,7 +824,7 @@ def _image_rows(path: Path, cfg: cfgmod.Config, r: Result) -> Result:
 def inspect_cmd(args: argparse.Namespace) -> Result:
     path = Path(args.template)
     if not path.is_file():
-        raise EnvError(f"template not found: {path}")
+        raise EnvError(f"not found: {path}; inspect takes a .pptx or .potx file")
     r = Result(command="inspect")
     if args.text or args.index:
         found = slide_text.slides(path)

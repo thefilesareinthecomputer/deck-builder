@@ -37,10 +37,28 @@ def deck_path(path: Path) -> Path:
             # the folder argument was already checked; the file found inside it can still be an
             # existing symlink pointing outside, so confine it here too (a no-op outside MCP).
             return confine.guard(found[0], "the deck file")
-        raise EnvError(f"no {', '.join(DECK_FILES)} in {path}; pass the deck file itself")
+        inside = decks_under(path)
+        if inside:
+            raise EnvError(f"no {', '.join(DECK_FILES)} in {path}; pass one of the decks under it: "
+                           f"{', '.join(map(str, inside))}")
+        raise EnvError(f"no {', '.join(DECK_FILES)} in {path}; pass the deck file itself, or the folder holding it")
     if not path.is_file():
-        raise EnvError(f"deck not found: {path}")
+        near = next((p for p in path.parents if p.is_dir()), None)
+        found = decks_under(near) if near is not None else []
+        if found:
+            raise EnvError(f"deck not found: {path}; decks under {near}: {', '.join(map(str, found))}")
+        raise EnvError(f"deck not found: {path}; a deck is a deck.md, deck.xlsx or deck.csv file, or the folder "
+                       "holding one, as in workspace/decks/<deck>/ (`deck-builder init` makes an example)")
     return path
+
+
+def decks_under(folder: Path, limit: int = 10) -> list[Path]:
+    """The deck folders one level inside folder, for an error that has to say what does exist."""
+    try:
+        subs = sorted(p for p in folder.iterdir() if p.is_dir())
+    except OSError:
+        return []
+    return [p for p in subs if any((p / name).is_file() for name in DECK_FILES)][:limit]
 
 
 def load_deck(path: Path, row: dict[str, str] | None = None) -> Loaded:

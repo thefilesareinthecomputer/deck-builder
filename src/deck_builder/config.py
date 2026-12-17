@@ -83,7 +83,8 @@ def locate(explicit: str | None, cwd: Path) -> Path | None:
     if explicit:
         p = Path(explicit).expanduser()
         if not p.is_file():
-            raise EnvError(f"config file not found: {p}")
+            raise EnvError(f"config file not found: {p}; --config takes a deck-builder.toml, which "
+                           "`deck-builder init` makes, and goes before the command")
         return p
     env = os.environ.get(ENV_VAR)
     if env:
