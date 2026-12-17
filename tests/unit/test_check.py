@@ -88,6 +88,24 @@ def test_check_render_flags_a_build_time_low_res_warning(ws, capsys, monkeypatch
     assert 7 in flagged and "ASSET_LOW_RES" in flagged[7]
 
 
+def test_check_render_text_summary_says_where_the_images_are(ws, capsys, monkeypatch):
+    from deck_builder import commands
+    from deck_builder.cli import main
+    from deck_builder.qa.render import Rendered
+
+    def fake_render(pptx, backend, dpi, batch, pages, brand):
+        out_dir = pptx.with_name(pptx.stem + ".render")
+        out_dir.mkdir(exist_ok=True)
+        return Rendered(backend="stub", out_dir=out_dir, pdf=out_dir / "deck.pdf", slides=[], contact_sheets=[])
+
+    monkeypatch.setattr(commands.qa_backends, "choose", lambda requested: "stub")
+    monkeypatch.setattr(commands.qa_render, "render", fake_render)
+    code = main(["--config", str(ws / "deck-builder.toml"), "check", str(write_deck(ws, GOOD)), "--render"])
+    summary = capsys.readouterr().out.splitlines()[-1]
+    assert code == 0
+    assert summary.endswith(f"; images in {ws / 'out' / 'deck.render'}"), summary
+
+
 def test_render_with_a_malformed_manifest_renders_without_a_brand_instead_of_crashing(ws, capsys, monkeypatch):
     from deck_builder import commands
     from deck_builder.qa.render import Rendered
