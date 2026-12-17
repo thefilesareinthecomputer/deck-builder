@@ -55,3 +55,22 @@ def test_a_coded_setup_error_points_to_explain_in_text_output(ws, capsys):
     assert code == EXIT_ENV
     assert err.splitlines()[0].startswith("error UNKNOWN_BRAND: no brand 'nope'")
     assert "for the fix: deck-builder explain UNKNOWN_BRAND" in err
+
+
+def test_assets_takes_a_deck_folder_as_check_and_build_do(ws, q3, capsys):
+    code, out = cli_json(ws, "assets", str(q3.parent), capsys=capsys)
+    assert code == 0, out
+    assert out["deck"] == str(q3)
+
+
+@pytest.mark.parametrize("argv, says", [
+    (["check", "{deck}", "--force"], "--force applies only with --render"),
+    (["check", "{deck}", "--backend", "libreoffice"], "--backend applies only with --render"),
+    (["brand", "show", "stock", "extra"], "brand show doesn't use the second argument ('extra')"),
+    (["brand", "list", "--force"], "brand list doesn't use --force"),
+    (["brand", "copy", "stock", "stock-two", "--out", "{ws}/elsewhere"], "brand copy doesn't use --out"),
+])
+def test_an_input_the_command_would_ignore_is_refused_with_what_it_takes(ws, q3, capsys, argv, says):
+    code, out = cli_json(ws, *[a.format(ws=ws, deck=q3) for a in argv], capsys=capsys)
+    assert code == EXIT_ENV
+    assert says in out["error"], out["error"]
