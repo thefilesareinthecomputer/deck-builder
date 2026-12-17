@@ -95,3 +95,34 @@ def test_a_deck_search_never_names_a_folder_outside_the_confined_area(tmp_path):
     with confine.scoped(tmp_path / "ws2"), pytest.raises(EnvError) as e:
         pipeline.deck_path(decks)
     assert "lnk" not in str(e.value)
+
+
+@pytest.mark.parametrize("slide, says", [
+    # a field line written after the content lands in the body as text
+    ("## A\nlayout: content\n\n- one\n- two\n\ntakeaway: the point\n",
+     "`takeaway:` comes after the slide's content, so it shows as text; field lines go right under the heading"),
+    # a notes marker written any way but a bare `Notes:` line shows on the slide
+    ("## A\nlayout: content\n\n- one\n\nSpeaker notes: Source: the log.\n",
+     "shows on the slide; speaker notes start at a line holding only `Notes:`"),
+    ("## A\nlayout: content\n\n- one\n\nNotes: Source: the log.\n",
+     "shows on the slide; speaker notes start at a line holding only `Notes:`"),
+])
+def test_a_misplaced_field_or_notes_line_is_reported_where_it_lands(ws, capsys, slide, says):
+    deck = ws / "decks" / "misplaced.md"
+    deck.write_text("---\nbrand: stock\n---\n\n" + slide, encoding="utf-8")
+    code, out = cli_json(ws, "check", str(deck), capsys=capsys)
+    found = [i for i in out["issues"] if i["code"] == "MISPLACED_LINE"]
+    assert found and found[0]["severity"] == "warning", out["issues"]
+    assert says in found[0]["message"]
+
+
+def test_a_field_line_after_a_chart_says_where_field_lines_go(ws, capsys):
+    deck = ws / "decks" / "chart.md"
+    deck.write_text("---\nbrand: stock\n---\n\n## A\nlayout: chart\n\n```chart\ntype: column\n"
+                    "categories: [a, b]\nseries: [{name: s, values: [1, 2]}]\n```\n\ntakeaway: up\n",
+                    encoding="utf-8")
+    code, out = cli_json(ws, "check", str(deck), capsys=capsys)
+    assert code == 1
+    parse = next(i for i in out["issues"] if i["code"] == "PARSE")
+    assert "`takeaway:` comes after the chart" in parse["message"]
+    assert "field lines go right under the heading" in parse["message"]
