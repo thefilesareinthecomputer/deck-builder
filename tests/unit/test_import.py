@@ -421,6 +421,77 @@ def test_import_takes_only_a_pptx(ws, capsys):
     assert code == 2 and "import takes an existing .pptx file" in out["error"]
 
 
+# ---------------------------------------------------------------- image cues in the notes
+
+CUES = """
+    ---
+    brand: stock
+    ---
+    ## The run page
+    layout: image
+
+    ![The run page](assets/screenshots/run.png)
+
+    Notes:
+    Open on this.
+    SCREENSHOT: assets/screenshots/run.png | shows: the run page
+
+    ## The order form
+    layout: image
+
+    ![The order form](assets/screenshots/form.png)
+
+    Notes:
+    SCREENSHOT: assets/screenshots/form.png | shows: the order form
+    DIAGRAM: assets/flow.png | shows: the order flow
+
+    ## Retries cover the flaky sources
+    layout: content
+
+    - Two retries for each source
+
+    Notes:
+    SCREENSHOT: assets/screenshots/log.png | shows: the retry log
+    """
+
+
+def test_import_repoints_a_slides_one_image_cue_to_the_copied_file_and_reports_the_rest(ws, capsys):
+    for name, color in (("run", "#2F6F4F"), ("form", "#6F2F4F")):
+        shot = ws / "decks" / "assets" / "screenshots" / f"{name}.png"
+        shot.parent.mkdir(parents=True, exist_ok=True)
+        PILImage.new("RGB", (1200, 900), color).save(shot)
+    deck = write_deck(ws, CUES)
+    code, built = cli_json(ws, "build", str(deck), capsys=capsys)
+    assert code == 0, built["issues"]
+    no_slot = [i["slide"] for i in built["issues"] if i["code"] == "IMAGE_NO_SLOT"]
+    assert no_slot == [2, 3]  # slide 1 shows the image its cue names; the other two name one more than they show
+    dest = ws / "imp"
+    code, out = cli_json(ws, "import", built["output"], str(dest), "--brand", "stock", capsys=capsys)
+    assert code == 0, out
+
+    source, imported = markdown.parse(deck)[0], markdown.parse(dest / "deck.md")[0]
+    ref = imported.slides[0].fields["image"].ref
+    assert re.fullmatch(r"assets/slide01-[0-9a-f]{12}\.png", ref) and (dest / ref).is_file()
+    assert imported.slides[0].notes == f"Open on this.\nSCREENSHOT: {ref} | shows: the run page"
+    # two cues and one picture, or a cue and no picture: nothing says which file a cue means, so it stays
+    assert [s.notes for s in imported.slides[1:]] == [s.notes for s in source.slides[1:]]
+
+    code, checked = cli_json(ws, "check", str(dest), capsys=capsys)
+    assert [i["slide"] for i in checked["issues"] if i["code"] == "IMAGE_NO_SLOT"] == no_slot  # none added
+    _, listed = cli_json(ws, "assets", str(dest), "--images", capsys=capsys)
+    assert [(r["where"], r["path"], r["status"]) for r in listed["images"] if r["slide"] == 1] == [
+        ("image", ref, "shown")]
+
+    report = (dest / "import-report.md").read_text()
+    one, two, three = (report.split(f"## Slide {n}")[1].split("## Slide")[0] for n in (1, 2, 3))
+    assert "cue" not in one
+    assert ("- Image cues kept as written: `assets/screenshots/form.png`, `assets/flow.png`. The notes name 2 images "
+            "and the slide shows 1, so `import` can't tell which cue names which; point each cue at its file under "
+            "`assets/`, or delete its line.") in two
+    assert ("- Image cues kept as written: `assets/screenshots/log.png`. The slide shows no image, and `import` "
+            "copies only the images a slide shows; add the file at that path, or delete the cue's line.") in three
+
+
 DANGEROUS_NOTES = (
     "Before the gap.\n"
     "## Appendix\n"
