@@ -8,7 +8,7 @@ outside every allowed root, so checking only the original argument doesn't confi
 from it. `guard` is the one check used at every such point, right before the path is read, written
 or deleted.
 
-Outside an MCP call `active()` is unset and `guard` does nothing, so the plain CLI keeps working for
+Outside an MCP call `scoped` is unset and `guard` does nothing, so the plain CLI keeps working for
 any path a user passes directly - there's no "workspace" to confine a local, trusted invocation to.
 """
 from __future__ import annotations
@@ -31,10 +31,6 @@ def scoped(*roots: Path) -> Iterator[None]:
         yield
     finally:
         _roots.reset(token)
-
-
-def active() -> tuple[Path, ...] | None:
-    return _roots.get()
 
 
 def guard(path: Path, what: str = "path") -> Path:

@@ -855,9 +855,15 @@ def check(args: argparse.Namespace) -> Result:
             r.data.update(_furniture(deck, brand))
         r.summary = (f"{'ok' if r.ok else 'failed'} check {path.name}: {_count(r.data['slides'], 'slide')}, {_tally(r)}"
                      f"{_numbers_said(r)}")
-        if getattr(args, "trim", False):
-            _trim(r, path)
-        return r
+    else:
+        _check_render(r, path, cfg, args)
+    if getattr(args, "trim", False):
+        _trim(r, path)
+    return r
+
+
+def _check_render(r: Result, path: Path, cfg: cfgmod.Config, args: argparse.Namespace) -> None:
+    """check --render: build, render and measure, reporting into r."""
     qa_backends.choose(args.backend or cfg.render.backend)  # no renderer: say so before building anything
     done = _build_one(path, cfg, args, None, None, r)
     if done:
@@ -871,9 +877,6 @@ def check(args: argparse.Namespace) -> Result:
                      f"flagged {flagged}, hidden {hidden}, {_tally(r)}{_numbers_said(r)}")
     else:
         r.summary = f"failed check --render {path.name}: nothing was built or rendered, {_tally(r)}"
-    if getattr(args, "trim", False):
-        _trim(r, path)
-    return r
 
 
 def _trim(r: Result, path: Path) -> None:

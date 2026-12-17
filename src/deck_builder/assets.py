@@ -42,7 +42,7 @@ def inventory_brand(brand: Any) -> list[dict[str, Any]]:
         if not confined(full, brand.path):
             out.append({"id": f"brand:logo/{lid}", "class": "logo", "outside": True})
             continue
-        out.append({**_image_entry(f"brand:logo/{lid}", "logo", full, brand.path)})
+        out.append(_image_entry(f"brand:logo/{lid}", "logo", full, brand.path))
     icons = brand.meta.get("icons") or {}
     icons_dir = brand.path / str(icons["dir"]) if icons.get("dir") else None
     own: set[str] = set()
