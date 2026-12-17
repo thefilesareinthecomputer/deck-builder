@@ -127,3 +127,16 @@ def test_yaml_is_only_safe_loaded():
     offenders = [str(p.relative_to(SRC)) for p in modules()
                  if "yaml.load(" in p.read_text() or "yaml.unsafe_load" in p.read_text()]
     assert offenders == []
+
+
+def test_the_deck_builder_skill_loads_existing_deck_procedures_only_when_needed():
+    """Every deck request loads SKILL.md; the procedures for a deck that already exists (edited by hand, made with
+    an older version, or imported from elsewhere) live in a reference the skill names, so a new deck costs less."""
+    skill = AGENTS_DIR.parent / "skills" / "deck-builder"
+    text = (skill / "SKILL.md").read_text()
+    ref = (skill / "references" / "existing-decks.md").read_text()
+    for heading in ("## When the user edits the built deck by hand", "## A deck made with an older version",
+                    "## Fix up or re-brand an existing .pptx"):
+        assert heading in ref and heading not in text, heading
+    assert "references/existing-decks.md" in text
+    assert len(text.split()) < 2800
