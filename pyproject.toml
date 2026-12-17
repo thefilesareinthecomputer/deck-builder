@@ -1,6 +1,6 @@
 [project]
 name = "deck-builder"
-version = "0.3.1"
+version = "0.3.2.dev1"
 description = "Deterministic, template-driven builder for editable PowerPoint decks from markdown or spreadsheets"
 readme = "README.md"
 license = "MIT"
