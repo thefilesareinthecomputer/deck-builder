@@ -94,7 +94,8 @@ TOOLS = {t.name: t for t in (
          "pattern), contact_sheets and flagged_slides.", ("render",), (
              Arg("pptx", TEXT, path=ROOT, required=True, about="the built .pptx, e.g. workspace/out/q3.pptx"),
              Arg("slides", {"type": "string", "pattern": "^[0-9]+(,[0-9]+)*$"}, "--slides",
-                 about="only these slide numbers, e.g. 3,7"),
+                 about="only these slide numbers, e.g. 3,7; the other slides' PNGs from an earlier run stay "
+                       "in place, and the contact sheets show only these slides"),
              Arg("dpi", {"type": "integer", "minimum": 48, "maximum": 300}, "--dpi",
                  about="PNG resolution (default 96, which gives 1280 px wide slides)"))),
     Tool("convert", "Convert a deck between .md, .xlsx and .csv without losing anything; refuses with "

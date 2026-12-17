@@ -145,7 +145,9 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p.add_argument("pptx", help="a built .pptx (to build and render a deck in one step: check --render)")
     p.add_argument("--backend", choices=["auto", "powerpoint", "libreoffice"], default=None,
                    help="default from config: auto prefers LibreOffice, then PowerPoint")
-    p.add_argument("--slides", help="only these slide numbers, comma-separated")
+    p.add_argument("--slides", help="only these slide numbers, comma-separated; the other slides' PNGs from an "
+                                    "earlier run stay, deck.pdf holds the whole deck and the contact sheets only "
+                                    "these slides")
     p.add_argument("--dpi", type=int, help="PNG resolution, 48 to 300 (default from config, 96)")
     sub.add_parser("mcp", help="serve the engine as MCP tools over stdio, confined to the workspace (for agents)",
                    description="serve the engine as MCP tools over stdio, confined to the workspace, for agents with "

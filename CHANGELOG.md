@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## Unreleased
 
+### Fixed
+
+- `render --slides` (and the MCP `render` tool's `slides`) no longer deletes the other slides' PNGs from an earlier run: it rewrites only the slides it renders, so a send-back that re-renders two slides leaves the rest readable. Any run still removes a `slide-NN.png` numbered past the deck's last slide.
+
 ### Changed
 
 - After a release, `develop` moves to the next patch's dev version (`uv version --bump patch --bump dev`) instead of the next minor's, and the release pull request sets the real number, so nothing decides ahead of time whether the next release is a patch, a minor or a major one. CONTRIBUTING and the CI check's message say so.

@@ -20,6 +20,17 @@ from deck_builder.template import open_template
 FLAG_CODES = {"OVERFLOW_MEASURED", "EMPTY_PLACEHOLDER", "ASSET_LOW_RES"}
 VISUAL = {PP_PLACEHOLDER.PICTURE, PP_PLACEHOLDER.CHART, PP_PLACEHOLDER.TABLE}
 RENDER_FILES = re.compile(r"deck\.pdf|slide-\d+\.png|contact-\d+\.png")
+SLIDE_PNG = re.compile(r"slide-(\d+)\.png")
+
+
+def replaced_by_run(name: str, pages: list[int] | None, total: int) -> bool:
+    """Whether a run deletes this file from the render folder first. Every run writes deck.pdf and the contact
+    sheets anew; a partial run (`pages`) keeps the other slides' PNGs, but not one past the deck's last slide."""
+    m = SLIDE_PNG.fullmatch(name)
+    if m is None:
+        return RENDER_FILES.fullmatch(name) is not None
+    n = int(m.group(1))
+    return not pages or n in pages or n > total
 
 
 @dataclass
@@ -94,11 +105,11 @@ def render(pptx: Path, backend: str, dpi: int, batch: int, pages: list[int] | No
     confine.guard(out_dir, "the render folder")
     if out_dir.exists():
         # only ever touch a folder this command made (it holds deck.pdf, or nothing), and in it only the files
-        # render writes, so anything else kept there survives
+        # this run replaces, so anything else kept there survives
         if not (out_dir / "deck.pdf").is_file() and any(out_dir.iterdir()):
             raise EnvError(f"{out_dir} exists and wasn't made by deck-builder render; move it and retry")
         for f in out_dir.iterdir():
-            if f.is_file() and RENDER_FILES.fullmatch(f.name):
+            if f.is_file() and replaced_by_run(f.name, pages, total):
                 f.unlink()
     out_dir.mkdir(parents=True, exist_ok=True)
     pdf = out_dir / "deck.pdf"
