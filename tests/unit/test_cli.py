@@ -132,10 +132,8 @@ def test_the_help_names_what_a_newcomer_needs_before_the_first_error(capsys):
 def test_the_brand_refusal_table_covers_every_brand_input():
     """brand refuses an input its action doesn't use; a new brand flag has to join that table or be ignored."""
     from deck_builder.cli import build_parser
-    from deck_builder.commands import BRAND_INPUT_NAMES, BRAND_INPUTS
+    from deck_builder.commands import BRAND_INPUT_NAMES
 
-    ap, _ = build_parser()
-    brand = next(a for a in ap._subparsers._group_actions if a.dest == "command").choices["brand"]
-    dests = {a.dest for a in brand._actions} - {"help", "json", "action"}
-    assert dests == set(BRAND_INPUT_NAMES)
-    assert set(BRAND_INPUTS) == set(next(a for a in brand._actions if a.dest == "action").choices)
+    ap, _ = build_parser()  # the brand actions themselves are the table's keys, so only the inputs can drift
+    parsed = vars(ap.parse_args(["brand", "list"]))
+    assert set(parsed) - {"command", "config", "json", "action"} == set(BRAND_INPUT_NAMES)

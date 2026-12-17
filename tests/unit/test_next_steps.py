@@ -67,7 +67,7 @@ def test_assets_takes_a_deck_folder_as_check_and_build_do(ws, q3, capsys):
 @pytest.mark.parametrize("argv, says", [
     (["check", "{deck}", "--force"], "--force applies only with --render"),
     (["check", "{deck}", "--backend", "libreoffice"], "--backend applies only with --render"),
-    (["brand", "show", "stock", "extra"], "brand show doesn't use the second argument ('extra')"),
+    (["brand", "show", "stock", "extra"], "brand show doesn't use the second argument; it takes the slug"),
     (["brand", "list", "--force"], "brand list doesn't use --force"),
     (["brand", "copy", "stock", "stock-two", "--out", "{ws}/elsewhere"], "brand copy doesn't use --out"),
 ])

@@ -40,8 +40,9 @@ above the current folder.
 Every command but mcp takes --json for one JSON object on stdout.
 Exit codes: 0 success (warnings don't change it), 1 issues to fix in the content,
 2 usage or setup problem: a missing file, an unknown brand, a missing renderer, or
-an output someone edited by hand (OUTPUT_EDITED). Errors go to stderr. An error
-or issue that names a code has its cause and fix in `deck-builder explain <CODE>`.
+an output someone edited by hand (OUTPUT_EDITED). Errors go to stderr, or into the
+--json object. A code an error or issue names has its cause and fix in
+`deck-builder explain <CODE>`.
 """
 
 BRAND_ACTIONS = """\
@@ -59,8 +60,6 @@ actions, and what each takes (anything else is refused):
   add-asset SLUG FILE.png --as icon/<id> [--force]
                                         copy a PNG in; an icon needs icons: dir: in brand.yaml
   copy SLUG NEW_SLUG                    copy a kit to a new slug, beside the original
-
---out defaults to the first brand_paths folder in deck-builder.toml (workspace/brands).
 """
 
 
@@ -100,10 +99,10 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p = add("brand", "list, show, check, init or adopt brand kits, or add a logo or icon", commands.brand_cmd)
     p.formatter_class = argparse.RawDescriptionHelpFormatter
     p.epilog = BRAND_ACTIONS
-    p.add_argument("action", choices=["list", "show", "check", "init", "adopt", "add-asset", "copy"],
+    p.add_argument("action", choices=list(commands.BRAND_INPUTS),
                    help="what to do; each action and what it takes is listed below")
-    p.add_argument("slug", nargs="?", help="the brand's slug, e.g. neutral (every action but list)")
-    p.add_argument("file", nargs="?", help="add-asset: the PNG to copy into the kit; copy: the new slug")
+    p.add_argument("slug", nargs="?", help="the brand's slug, e.g. neutral")
+    p.add_argument("file", nargs="?", help="add-asset: the PNG; copy: the new slug")
     p.add_argument("--as", dest="as_", metavar="KIND/ID", help="add-asset: logo/<id> or icon/<id>")
     p.add_argument("--from", dest="from_", metavar="BRAND_YAML", help="init: the brand.yaml to generate from")
     p.add_argument("--template", help="adopt: the .potx or .pptx to wrap")

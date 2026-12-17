@@ -143,13 +143,10 @@ BRAND_INPUT_NAMES = {"slug": "the slug", "file": "the second argument", "from_":
 
 def _refuse_unused_brand_inputs(args: argparse.Namespace) -> None:
     takes = BRAND_INPUTS[args.action]
-    unused = [k for k in BRAND_INPUT_NAMES if k not in takes and getattr(args, k)]
+    unused = [name for k, name in BRAND_INPUT_NAMES.items() if k not in takes and getattr(args, k)]
     if unused:
-        def name(k: str) -> str:
-            value = getattr(args, k)
-            return BRAND_INPUT_NAMES[k] + (f" ({value!r})" if k in ("slug", "file") else "")
         uses = ", ".join(BRAND_INPUT_NAMES[k] for k in takes) or "nothing else"
-        raise EnvError(f"brand {args.action} doesn't use {', '.join(map(name, unused))}; it takes {uses}")
+        raise EnvError(f"brand {args.action} doesn't use {', '.join(unused)}; it takes {uses}")
 
 
 def brand_cmd(args: argparse.Namespace) -> Result:
@@ -702,8 +699,7 @@ def import_cmd(args: argparse.Namespace) -> Result:
         if src.suffix.lower() in pipeline.FORMATS:
             raise EnvError(f"import takes an existing .pptx file, not {src}; to make a .pptx from a deck file, "
                            f"run `deck-builder build {src}`")
-        why = "it doesn't exist" if not src.exists() else f"it's a {src.suffix or 'file with no extension'}"
-        raise EnvError(f"import takes an existing .pptx file, not {src}: {why}")
+        raise EnvError(f"import takes an existing .pptx file, not {src}" + ("" if src.exists() else " (not found)"))
     out = Path(args.out)
     if (out / "deck.md").exists() and not args.force:
         raise EnvError(f"{out / 'deck.md'} exists; pass --force to replace it")
