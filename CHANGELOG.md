@@ -15,6 +15,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - `import`, `inspect` and `render` treat a slide marked `show="false"` as hidden, as they already did `show="0"`; some tools other than PowerPoint write the first form.
 - `render --slides` (and the MCP `render` tool's `slides`) no longer deletes the other slides' PNGs from an earlier run: it rewrites only the slides it renders, so a send-back that re-renders two slides leaves the rest readable. Any run still removes a `slide-NN.png` numbered past the deck's last slide.
 - Two builds that recolor the same icon at the same moment no longer collide: each writes its cached PNG through its own temporary file.
+- `check` warns `MISPLACED_LINE` when a line lands on the slide that was meant for elsewhere: a `takeaway:` or other field line written after the slide's content, or speaker notes started as `Speaker notes:` or `Notes: <text>` instead of a bare `Notes:` line. Both used to show on the slide with no word, notes and source lines included. A field line after a chart, table, image or code block now says where field lines go instead of "holds both text and a visual".
 - `assets` takes a deck folder, as `check` and `build` do; it used to read the folder as a brand slug and report no such brand.
 
 ### Changed

@@ -28,6 +28,8 @@ BULLET = re.compile(r"^(\s*)[-*+]\s+(.*)$")
 NUMBERED = re.compile(r"^(\s*)\d+[.)]\s+(.*)$")
 TOKEN = re.compile(r"\{\{\s*([\w.-]+)\s*\}\}")
 NOTES = re.compile(r"^(Notes|\?\?\?):?\s*$")
+# A notes marker written any other way, which would show on the slide: "Speaker notes: ...", "Notes: ..."
+NOTES_LIKE = re.compile(r"^\s*(?:[-*+]\s+)?(?:(?:speaker|presenter)\s+notes?\s*:|notes\s*:\s*\S)", re.IGNORECASE)
 STRAY_HEADING = re.compile(r"^#{1,6}\s")
 # A line that changes a deck's structure: a heading, an image, a fence, a field line, a pipe-table row,
 # or the start of speaker notes.
@@ -273,10 +275,21 @@ def parse_section(lines: list[str], where: Where, label: str, issues: list[Issue
         i += 1
 
     has_text = any(ln.strip() for ln in text_lines)
+    field_line = next((m.group(1) for ln in text_lines if (m := FIELD_LINE.match(ln))), None)
     if visuals and has_text:
-        issues.append(Issue("PARSE", f"{label}: holds both text and a visual; give the text its own field",
-                            **_at(where)))
+        why = (f"`{field_line}:` comes after the {type(visuals[0]).__name__.lower()}, so it reads as text beside it; "
+               "field lines go right under the heading, before the content" if field_line
+               else "holds both text and a visual; give the text its own field")
+        issues.append(Issue("PARSE", f"{label}: {why}", **_at(where)))
         return None
+    for ln in text_lines:
+        if m := FIELD_LINE.match(ln):
+            issues.append(Issue("MISPLACED_LINE", f"{label}: `{m.group(1)}:` comes after the slide's content, so it "
+                                "shows as text; field lines go right under the heading", severity="warning",
+                                **_at(where)))
+        elif NOTES_LIKE.match(ln):
+            issues.append(Issue("MISPLACED_LINE", f"{label}: {ln.strip()[:40]!r} shows on the slide; speaker notes "
+                                "start at a line holding only `Notes:`", severity="warning", **_at(where)))
     if len(visuals) > 1:
         issues.append(Issue("PARSE", f"{label}: more than one visual; use separate `### field` sections",
                             **_at(where)))
