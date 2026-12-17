@@ -133,8 +133,28 @@ def schema_cmd(args: argparse.Namespace) -> Result:
     return r
 
 
+# What each brand action reads, so an input it would ignore is refused rather than dropped without a word.
+BRAND_INPUTS = {"list": (), "show": ("slug",), "check": ("slug",), "init": ("slug", "from_", "out", "force"),
+                "adopt": ("slug", "template", "out", "force"), "add-asset": ("slug", "file", "as_", "force"),
+                "copy": ("slug", "file")}
+BRAND_INPUT_NAMES = {"slug": "the slug", "file": "the second argument", "from_": "--from", "template": "--template",
+                     "as_": "--as", "out": "--out", "force": "--force"}
+
+
+def _refuse_unused_brand_inputs(args: argparse.Namespace) -> None:
+    takes = BRAND_INPUTS[args.action]
+    unused = [k for k in BRAND_INPUT_NAMES if k not in takes and getattr(args, k)]
+    if unused:
+        def name(k: str) -> str:
+            value = getattr(args, k)
+            return BRAND_INPUT_NAMES[k] + (f" ({value!r})" if k in ("slug", "file") else "")
+        uses = ", ".join(BRAND_INPUT_NAMES[k] for k in takes) or "nothing else"
+        raise EnvError(f"brand {args.action} doesn't use {', '.join(map(name, unused))}; it takes {uses}")
+
+
 def brand_cmd(args: argparse.Namespace) -> Result:
     cfg = _cfg(args)
+    _refuse_unused_brand_inputs(args)
     r = Result(command=f"brand {args.action}")
     if args.action == "list":
         brands, issues = registry.discover(cfg)
@@ -770,6 +790,8 @@ def assets_cmd(args: argparse.Namespace) -> Result:
         if target.suffix.lower() not in pipeline.FORMATS and not target.is_dir():
             raise EnvError(f"--images takes a deck (deck.md, deck.xlsx or deck.csv, or its folder), not {target}")
         return _image_rows(pipeline.deck_path(target), cfg, r)
+    if target.is_dir() and any((target / name).is_file() for name in pipeline.DECK_FILES):
+        target = pipeline.deck_path(target)  # a deck folder, as check and build take
     if target.suffix.lower() in pipeline.FORMATS:
         loaded = pipeline.load_deck(target)
         brand = pipeline.brand_for(loaded.deck, target, cfg)
@@ -855,6 +877,9 @@ def check(args: argparse.Namespace) -> Result:
     path = pipeline.deck_path(Path(args.deck))
     r = Result(command="check", data={"input": str(path)})
     if not args.render:
+        for flag, given in (("--force", args.force), ("--backend", args.backend)):
+            if given:
+                raise EnvError(f"{flag} applies only with --render; add --render or drop {flag}")
         deck, brand = _validated(path, cfg, r, args.brand)
         if deck is not None and brand is not None:
             r.data.update(_furniture(deck, brand))
