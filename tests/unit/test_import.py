@@ -305,12 +305,15 @@ def test_a_messy_deck_imports_with_every_rough_edge_reported(ws, capsys, messy):
     assert "hidden" not in report.lower()  # a deck with no hidden slide gets the report it always did
 
 
-def test_import_names_each_hidden_slide_in_the_report_and_json(ws, capsys):
+@pytest.mark.parametrize("show", ["0", "false"])  # `show` is an xsd:boolean: PowerPoint writes 0, others false
+def test_import_names_each_hidden_slide_in_the_report_and_json(ws, capsys, show):
     prs = Presentation()
     for title in ("Opening", "Backup numbers", "Close"):
         prs.slides.add_slide(prs.slide_layouts[5]).shapes.title.text = title  # Title Only
-    prs.slides[1]._element.set("show", "0")
+    prs.slides[1]._element.set("show", show)
     prs.save(ws / "hidden.pptx")
+    code, out = cli_json(ws, "inspect", str(ws / "hidden.pptx"), "--text", capsys=capsys)
+    assert [s["hidden"] for s in out["slides"]] == [False, True, False]
     code, out = cli_json(ws, "import", str(ws / "hidden.pptx"), str(ws / "imp"), "--brand", "stock", capsys=capsys)
     assert code == 0, out
     assert out["hidden_slides"] == [2]
