@@ -894,13 +894,17 @@ def _check_render(r: Result, path: Path, cfg: cfgmod.Config, args: argparse.Name
     done = _build_one(path, cfg, args, None, None, r)
     if done:
         r.data.update(done)
-        build_flags = [i for i in r.issues if i.slide is not None]  # e.g. ASSET_LOW_RES, raised at build
+        # a slide's issues send its image to be looked at (ASSET_LOW_RES, IMAGE_NO_SLOT), except a character count
+        # over budget whose lines fit (BUDGET_CHARS as a warning): the render measures the text itself
+        build_flags = [i for i in r.issues if i.slide is not None
+                       and not (i.code == "BUDGET_CHARS" and i.severity == "warning")]
         _render_into(r, Path(done["output"]), cfg, args.backend, None)
         _merge_flagged_slides(r, build_flags)
         flagged = ", ".join(str(f["slide"]) for f in r.data.get("flagged_slides", [])) or "none"
         hidden = ", ".join(str(n) for n in r.data.get("hidden_slides", [])) or "none"
         r.summary = (f"{'ok' if r.ok else 'failed'} check --render {path.name}: {_count(r.data['slides'], 'slide')}, "
-                     f"flagged {flagged}, hidden {hidden}, {_tally(r)}{_numbers_said(r)}")
+                     f"flagged {flagged}, hidden {hidden}, {_tally(r)}{_numbers_said(r)}; "
+                     f"images in {r.data['render_dir']}")
     else:
         r.summary = f"failed check --render {path.name}: nothing was built or rendered, {_tally(r)}"
 

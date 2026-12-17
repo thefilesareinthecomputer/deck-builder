@@ -103,7 +103,7 @@ def test_check_render_text_summary_says_where_the_images_are(ws, capsys, monkeyp
     code = main(["--config", str(ws / "deck-builder.toml"), "check", str(write_deck(ws, GOOD)), "--render"])
     summary = capsys.readouterr().out.splitlines()[-1]
     assert code == 0
-    assert summary.endswith(f"; images in {ws / 'out' / 'deck.render'}"), summary
+    assert summary.endswith(f"; images in {ws / 'out' / 'decks.render'}"), summary  # named after the deck's folder
 
 
 def test_render_with_a_malformed_manifest_renders_without_a_brand_instead_of_crashing(ws, capsys, monkeypatch):
