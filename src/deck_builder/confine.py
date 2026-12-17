@@ -8,7 +8,7 @@ outside every allowed root, so checking only the original argument doesn't confi
 from it. `guard` is the one check used at every such point, right before the path is read, written
 or deleted.
 
-Outside an MCP call `scoped` is unset and `guard` does nothing, so the plain CLI keeps working for
+Outside an MCP call no `scoped` block is active and `guard` does nothing, so the plain CLI keeps working for
 any path a user passes directly - there's no "workspace" to confine a local, trusted invocation to.
 """
 from __future__ import annotations

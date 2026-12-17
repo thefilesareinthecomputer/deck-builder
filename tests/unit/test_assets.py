@@ -1,8 +1,10 @@
+import pytest
 import yaml
 from PIL import Image
 from test_check import GOOD
 
 from conftest import cli_json, codes, write_deck
+from deck_builder.assets import recolor_icon
 
 
 def test_brand_inventory_lists_every_class(ws, capsys):
@@ -60,3 +62,21 @@ def test_brand_inventory_refuses_a_logo_outside_the_kit_without_reading_it(ws, c
     assert "ASSET_OUTSIDE" in codes(out)
     entry = next(a for a in out["assets"] if a["id"] == "brand:logo/escaped")
     assert "sha256" not in entry and "pixels" not in entry
+
+
+def test_a_recolored_icon_is_cached_and_a_failed_write_leaves_no_temp_file(tmp_path, monkeypatch):
+    icon = tmp_path / "dot.png"
+    Image.new("RGBA", (8, 8), (0, 0, 0, 255)).save(icon)
+    cache = tmp_path / "cache"
+    first = recolor_icon(icon, "1E40AF", cache)
+    assert recolor_icon(icon, "1e40af", cache) == first  # the same icon and color is one cached file
+    with Image.open(first) as im:
+        assert im.getpixel((0, 0)) == (0x1E, 0x40, 0xAF, 255)
+
+    def disk_full(*args, **kwargs):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(Image.Image, "save", disk_full)
+    with pytest.raises(OSError, match="No space left"):
+        recolor_icon(icon, "B91C1C", cache)
+    assert sorted(p.name for p in cache.iterdir()) == [first.name]

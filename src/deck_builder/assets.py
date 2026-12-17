@@ -165,6 +165,10 @@ def recolor_icon(src: Path, hex_color: str, cache_dir: Path) -> Path:
     filled.putalpha(alpha)
     # a temp file of its own, so two builds filling the same icon at once can't replace each other's half-written file
     with tempfile.NamedTemporaryFile(dir=cache_dir, suffix=".tmp", delete=False) as tmp:
-        filled.save(tmp, format="PNG", optimize=False)
+        try:
+            filled.save(tmp, format="PNG", optimize=False)
+        except BaseException:
+            Path(tmp.name).unlink(missing_ok=True)  # leave no half-written file behind; the error still raises
+            raise
     Path(tmp.name).replace(out)
     return out
