@@ -7,6 +7,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Upgrading from 0.3.0
 
 - Install 0.3.1 with the command in the README's Install section. Kits and decks need no change.
+- A call that passed an input its command ignored now stops with exit 2 and says what the command takes: `check --force` or `--backend` without `--render`, and a `brand` argument or flag the action doesn't use (such as `brand list --force` or `brand copy ... --out`). Drop the extra input.
 
 ### Fixed
 
@@ -14,10 +15,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - `import`, `inspect` and `render` treat a slide marked `show="false"` as hidden, as they already did `show="0"`; some tools other than PowerPoint write the first form.
 - `render --slides` (and the MCP `render` tool's `slides`) no longer deletes the other slides' PNGs from an earlier run: it rewrites only the slides it renders, so a send-back that re-renders two slides leaves the rest readable. Any run still removes a `slide-NN.png` numbered past the deck's last slide.
 - Two builds that recolor the same icon at the same moment no longer collide: each writes its cached PNG through its own temporary file.
+- `assets` takes a deck folder, as `check` and `build` do; it used to read the folder as a brand slug and report no such brand.
 
 ### Changed
 
 - After a release, `develop` moves to the next patch's dev version (`uv version --bump patch --bump dev`) instead of the next minor's, and the release pull request sets the real number, so nothing decides ahead of time whether the next release is a patch, a minor or a major one. CONTRIBUTING and the CI check's message say so.
+- Setup errors say what exists or which command to run next: a missing deck lists the decks near it, a folder of decks names them, a missing `.pptx` says how to build it, `inspect` and `import` say what they take, a missing `--config` file says how to make one, and an error with a code points to `deck-builder explain <CODE>` as issues already did.
+- The help says what a first-time caller needs: `doctor` and `docs deck-md` are in "start here" with what rendering needs, the exit codes say what each covers, `--config` names `$DECK_BUILDER_CONFIG`, `check --render` names the output path, `doctor` says when it exits 2, and `brand --help` lists each action with what it takes.
 - The test suite runs in parallel, one worker per core, with `pytest-xdist` 3.8 (development only): about 2 minutes instead of 6 on an 8-core Mac. `-n0` runs it in one process.
 
 ## 0.3.0 - 2026-12-12
