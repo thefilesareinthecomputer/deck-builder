@@ -193,7 +193,7 @@ deck-builder import old.pptx workspace/decks/refresh --brand <slug>
 deck-builder check workspace/decks/refresh --render
 ```
 
-Your original file is never touched. Anything that doesn't fit a layout field, like SmartArt, goes into `import-report.md` and the slide's speaker notes.
+Your original file is never touched. Anything that doesn't fit a layout field, like SmartArt, goes into `import-report.md` and the slide's speaker notes. The report also lists the slides the original hid, since the rebuilt deck shows them.
 
 ## Brands
 
