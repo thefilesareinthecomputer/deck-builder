@@ -43,7 +43,7 @@ def deck_path(path: Path) -> Path:
                            f"{', '.join(map(str, inside))}")
         raise EnvError(f"no {', '.join(DECK_FILES)} in {path}; pass the deck file itself, or the folder holding it")
     if not path.is_file():
-        near = next((p for p in path.parents if p.is_dir()), None)
+        near = next((p for p in path.parents if p.is_dir() and confine.allows(p)), None)
         found = decks_under(near) if near is not None else []
         if found:
             raise EnvError(f"deck not found: {path}; decks under {near}: {', '.join(map(str, found))}")
@@ -53,9 +53,10 @@ def deck_path(path: Path) -> Path:
 
 
 def decks_under(folder: Path, limit: int = 10) -> list[Path]:
-    """The deck folders one level inside folder, for an error that has to say what does exist."""
+    """The deck folders one level inside folder, for an error that has to say what does exist. Inside an MCP call
+    it names only folders inside the allowed area, so a hint never discloses a name from outside it."""
     try:
-        subs = sorted(p for p in folder.iterdir() if p.is_dir())
+        subs = sorted(p for p in folder.iterdir() if confine.allows(p) and p.is_dir())
     except OSError:
         return []
     return [p for p in subs if any((p / name).is_file() for name in DECK_FILES)][:limit]
