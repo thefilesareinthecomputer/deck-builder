@@ -58,8 +58,8 @@ If the source folder holds both a `.pptx` and a `.pdf` of the same deck, the `.p
 content source for `import`; the `.pdf` is the visual reference, since a LibreOffice render can
 substitute fonts.
 
-1. Pick a new deck folder name, `<deck>`, since `import` writes `deck.md` there and never goes over an
-   existing one. Copy the user's `.pptx` into `workspace/decks/<deck>/source/` if it isn't in the workspace, then
+1. Pick a new deck folder name, `<deck>`, since `import` writes `deck.md` there and refuses to replace an
+   existing one unless given `--force`, which is the user's call. Copy the user's `.pptx` into `workspace/decks/<deck>/source/` if it isn't in the workspace, then
    `db import workspace/decks/<deck>/source/<file>.pptx workspace/decks/<deck> --brand <slug>` maps it
    onto an existing kit (also how a deck is re-branded). `--adopt <new-slug>` instead makes a kit from
    the file's own masters and layouts; that's a new brand kit, so ask the user first and continue with
