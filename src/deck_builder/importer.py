@@ -71,6 +71,7 @@ class SlideReport:
     title: str = ""
     layout: str = ""
     match: str = ""
+    hidden: bool = False  # hidden in the original (`<p:sld show="0">`); deck.md has no way to hide a slide
     unplaced: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     dropped: Counter[str] = field(default_factory=Counter)
@@ -683,6 +684,7 @@ def import_pptx(pptx: Path, brand: Brand, cache_dir: Path) -> Imported:
     slides, reports = [], []
     for n, s in enumerate(prs.slides, start=1):
         slide, rep = imp.slide(s, n, kit_layouts, same)
+        rep.hidden = s._element.get("show") == "0"
         slides.append(slide)
         reports.append(rep)
     meta: dict[str, Any] = {"brand": brand.slug}
@@ -722,9 +724,15 @@ def report_md(pptx: Path, brand: Brand, adopted: bool, imp: Imported, mismatched
     if imp.deck.meta.get("slide_numbers") is False:
         out += ["The original's slides show no slide numbers, so deck.md has `slide_numbers: false`. Delete that "
                 "line to number the rebuilt slides.", ""]
+    hidden = [r.n for r in imp.reports if r.hidden]
+    if hidden:
+        out += [f"Hidden slides in the original: {', '.join(map(str, hidden))}. deck.md can't hide a slide, so the "
+                "rebuilt deck shows them: cut each one from deck.md that the audience shouldn't see.", ""]
     for r in imp.reports:
         out.append(f"## Slide {r.n}: {r.title or '(no title)'}")
         out.append("")
+        if r.hidden:
+            out.append("- Hidden in the original.")
         out.append(f"- Layout `{r.layout}`, {r.match}.")
         for u in r.unplaced:
             out.append(f"- Unplaced: {u.splitlines()[0]}")

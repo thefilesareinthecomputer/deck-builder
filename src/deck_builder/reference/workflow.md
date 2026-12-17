@@ -79,7 +79,8 @@ usual loop.
 
 For an existing .pptx: `deck-builder import old.pptx workspace/decks/<new deck> --brand <slug>` writes
 `deck.md`, its images and `import-report.md` into a new deck folder, and the steps above rebuild it on
-the brand. For one deck per data row:
+the brand. The report and `import --json` (`hidden_slides`) name the slides the original hid; deck.md
+can't hide a slide, so cut the ones the audience shouldn't see. For one deck per data row:
 `deck-builder build workspace/decks/<deck> --data workspace/decks/<deck>/rows.csv --name '{{client}}.pptx'`.
 
 For team editing: `deck-builder convert workspace/decks/<deck>/deck.md workspace/decks/<deck>/deck.xlsx`,

@@ -106,7 +106,8 @@ TOOLS = {t.name: t for t in (
     Tool("import", "Turn an existing .pptx back into deck.md, assets/ and import-report.md inside the folder named "
          "by out, a deck folder such as workspace/decks/refresh (never workspace/out/, which holds built files). "
          "Give exactly one of brand (map onto an existing kit) and adopt (make a new kit from the file's own "
-         "layouts). Then read import-report.md: unplaced content is in each slide's notes.", ("import",), (
+         "layouts). Then read import-report.md: unplaced content is in each slide's notes, and hidden_slides "
+         "lists the slides the original hid, which deck.md shows.", ("import",), (
              Arg("pptx", TEXT, path=ROOT, required=True, about="the .pptx to import; treated as untrusted"),
              Arg("out", TEXT, path=ROOT, required=True, about="the folder to write into, e.g. workspace/decks/refresh"),
              Arg("brand", SLUG, "--brand", about="map onto this existing brand"),

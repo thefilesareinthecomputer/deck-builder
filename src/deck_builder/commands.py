@@ -729,6 +729,7 @@ def import_cmd(args: argparse.Namespace) -> Result:
     dropped = sum(sum(x.dropped.values()) for x in imp.reports)
     r.data.update({"output": str(deck_md), "report": str(report), "brand": brand.slug, "slides": len(imp.reports),
                    "images": len(imp.assets), "unplaced": unplaced, "dropped": dropped,
+                   "hidden_slides": [x.n for x in imp.reports if x.hidden],
                    "layouts": [{"slide": x.n, "layout": x.layout, "match": x.match} for x in imp.reports]})
     r.summary = (f"{'ok' if r.ok else 'failed'} import {src.name}: {_count(len(imp.reports), 'slide')} into {deck_md}, "
                  f"{len(imp.assets)} images, {unplaced} unplaced, {dropped} dropped formatting; read {report.name}")
