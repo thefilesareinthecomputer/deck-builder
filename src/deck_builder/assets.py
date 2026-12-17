@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -162,7 +163,8 @@ def recolor_icon(src: Path, hex_color: str, cache_dir: Path) -> Path:
     r, g, b = (int(hex_color[i : i + 2], 16) for i in (0, 2, 4))
     filled = PILImage.new("RGBA", alpha.size, (r, g, b, 255))
     filled.putalpha(alpha)
-    tmp = out.with_suffix(".tmp")
-    filled.save(tmp, format="PNG", optimize=False)
-    tmp.replace(out)
+    # a temp file of its own, so two builds filling the same icon at once can't replace each other's half-written file
+    with tempfile.NamedTemporaryFile(dir=cache_dir, suffix=".tmp", delete=False) as tmp:
+        filled.save(tmp, format="PNG", optimize=False)
+    Path(tmp.name).replace(out)
     return out

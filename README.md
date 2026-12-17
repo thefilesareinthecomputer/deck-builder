@@ -245,6 +245,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and [SECU
 ```bash
 uv run pytest                          # unit, CLI and scenario tests, plus the render tier when LibreOffice is installed
 uv run pytest -m render                # the render tier only
+uv run pytest -n0 tests/unit/test_x.py # one process, for a debugger (the suite runs one worker per core)
 uv run ruff check && uv run mypy
 uv run python scripts/readme_images.py # regenerate the images in this README
 ```
