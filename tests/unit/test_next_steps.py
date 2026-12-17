@@ -4,8 +4,9 @@ import pytest
 from test_check import GOOD
 
 from conftest import cli_json
+from deck_builder import confine, pipeline
 from deck_builder.cli import main
-from deck_builder.errors import EXIT_ENV
+from deck_builder.errors import EXIT_ENV, EnvError
 
 
 @pytest.fixture
@@ -74,3 +75,23 @@ def test_an_input_the_command_would_ignore_is_refused_with_what_it_takes(ws, q3,
     code, out = cli_json(ws, *[a.format(ws=ws, deck=q3) for a in argv], capsys=capsys)
     assert code == EXIT_ENV
     assert says in out["error"], out["error"]
+
+
+def test_a_deck_search_never_names_a_folder_outside_the_confined_area(tmp_path):
+    """Inside an MCP call the "decks near here" hint stays inside the workspace, even when the configured
+    workspace folder is missing (so the nearest existing folder is above it) or a deck folder is a symlink
+    pointing out."""
+    private = tmp_path / "outside" / "private-proj"
+    private.mkdir(parents=True)
+    (private / "deck.md").write_text("x", encoding="utf-8")
+    missing_ws = tmp_path / "outside" / "ws"
+    with confine.scoped(missing_ws), pytest.raises(EnvError) as e:
+        pipeline.deck_path(missing_ws / "decks" / "x" / "deck.md")
+    assert "private-proj" not in str(e.value) and "decks under" not in str(e.value)
+
+    decks = tmp_path / "ws2" / "decks"
+    decks.mkdir(parents=True)
+    (decks / "lnk").symlink_to(private)
+    with confine.scoped(tmp_path / "ws2"), pytest.raises(EnvError) as e:
+        pipeline.deck_path(decks)
+    assert "lnk" not in str(e.value)
