@@ -71,7 +71,7 @@ class SlideReport:
     title: str = ""
     layout: str = ""
     match: str = ""
-    hidden: bool = False  # hidden in the original (`<p:sld show="0">`); deck.md has no way to hide a slide
+    hidden: bool = False  # hidden in the original (template.is_hidden); deck.md has no way to hide a slide
     unplaced: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     dropped: Counter[str] = field(default_factory=Counter)
@@ -684,7 +684,7 @@ def import_pptx(pptx: Path, brand: Brand, cache_dir: Path) -> Imported:
     slides, reports = [], []
     for n, s in enumerate(prs.slides, start=1):
         slide, rep = imp.slide(s, n, kit_layouts, same)
-        rep.hidden = s._element.get("show") == "0"
+        rep.hidden = tpl.is_hidden(s)
         slides.append(slide)
         reports.append(rep)
     meta: dict[str, Any] = {"brand": brand.slug}

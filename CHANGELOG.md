@@ -7,6 +7,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Fixed
 
 - `import` names the slides the original deck hid, in `import-report.md` and as `hidden_slides` in `--json`. deck.md can't hide a slide, so a rebuilt deck shows them; before, nothing said so.
+- `import`, `inspect` and `render` treat a slide marked `show="false"` as hidden, as they already did `show="0"`; some tools other than PowerPoint write the first form.
 - `render --slides` (and the MCP `render` tool's `slides`) no longer deletes the other slides' PNGs from an earlier run: it rewrites only the slides it renders, so a send-back that re-renders two slides leaves the rest readable. Any run still removes a `slide-NN.png` numbered past the deck's last slide.
 
 ### Changed

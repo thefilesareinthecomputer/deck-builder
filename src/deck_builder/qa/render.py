@@ -15,7 +15,7 @@ from deck_builder.brand.registry import Brand
 from deck_builder.build.deck import manifest_path
 from deck_builder.errors import EnvError, Issue
 from deck_builder.qa import backends, fonts, images, measure
-from deck_builder.template import open_template
+from deck_builder.template import is_hidden, open_template
 
 FLAG_CODES = {"OVERFLOW_MEASURED", "EMPTY_PLACEHOLDER", "ASSET_LOW_RES"}
 VISUAL = {PP_PLACEHOLDER.PICTURE, PP_PLACEHOLDER.CHART, PP_PLACEHOLDER.TABLE}
@@ -53,9 +53,9 @@ class Rendered:
 
 
 def hidden_slide_numbers(prs: Any) -> list[int]:
-    """Slide numbers (1-indexed) marked hidden (`<p:sld show="0">`): LibreOffice leaves these out of the
-    PDF entirely, so PDF page order skips them."""
-    return [n for n, slide in enumerate(prs.slides, start=1) if slide._element.get("show") == "0"]
+    """Slide numbers (1-indexed) marked hidden: LibreOffice leaves these out of the PDF entirely, so PDF
+    page order skips them."""
+    return [n for n, slide in enumerate(prs.slides, start=1) if is_hidden(slide)]
 
 
 def stale_build_check(pptx: Path, manifest: dict[str, Any] | None) -> list[Issue]:

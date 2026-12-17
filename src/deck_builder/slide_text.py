@@ -76,7 +76,7 @@ def slides(path: Path) -> list[dict[str, Any]]:
         notes = s.notes_slide.notes_text_frame.text.strip() if s.has_notes_slide and \
             s.notes_slide.notes_text_frame is not None else ""
         out.append({"slide": n, "layout": s.slide_layout.name, "section": sections.get(s.slide_id),
-                    "number": _number(shapes), "title": title, "hidden": s._element.get("show") == "0",
+                    "number": _number(shapes), "title": title, "hidden": tpl.is_hidden(s),
                     "shapes": shapes, "notes": notes})
     return out
 
