@@ -103,3 +103,39 @@ def test_installed_entry_point_runs():
     r = subprocess.run([sys.executable, "-m", "deck_builder", "--version"], capture_output=True, text=True)
     assert r.returncode == 0
     assert __version__ in r.stdout
+
+
+def help_of(capsys, *argv):
+    with pytest.raises(SystemExit) as e:
+        main([*argv, "--help"])
+    assert e.value.code == 0
+    return capsys.readouterr().out
+
+
+def test_the_help_names_what_a_newcomer_needs_before_the_first_error(capsys):
+    """A model driving the CLI from its help alone: what to run first, what rendering needs, how to write a
+    deck, where config comes from, what each exit code covers and how to get a fix."""
+    top = " ".join(help_of(capsys).split())
+    for text in ("deck-builder doctor", "LibreOffice", "poppler", "deck-builder docs deck-md", "DECK_BUILDER_CONFIG",
+                 "deck-builder explain <CODE>", "warnings don't change it", "OUTPUT_EDITED"):
+        assert text in top, text
+    check = " ".join(help_of(capsys, "check").split())
+    assert "workspace/out/<deck folder name>.pptx" in check
+    doctor = " ".join(help_of(capsys, "doctor").split())
+    assert "exits 2 when decks can't be built" in doctor
+    brand = help_of(capsys, "brand")
+    for line in ("init SLUG --from BRAND_YAML", "init SLUG --force", "adopt SLUG --template FILE", "show SLUG",
+                 "add-asset SLUG FILE.png --as logo/<id>", "copy SLUG NEW_SLUG"):
+        assert line in brand, line
+
+
+def test_the_brand_refusal_table_covers_every_brand_input():
+    """brand refuses an input its action doesn't use; a new brand flag has to join that table or be ignored."""
+    from deck_builder.cli import build_parser
+    from deck_builder.commands import BRAND_INPUT_NAMES, BRAND_INPUTS
+
+    ap, _ = build_parser()
+    brand = next(a for a in ap._subparsers._group_actions if a.dest == "command").choices["brand"]
+    dests = {a.dest for a in brand._actions} - {"help", "json", "action"}
+    assert dests == set(BRAND_INPUT_NAMES)
+    assert set(BRAND_INPUTS) == set(next(a for a in brand._actions if a.dest == "action").choices)
