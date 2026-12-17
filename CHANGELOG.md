@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## Unreleased
 
+### Changed
+
+- After a release, `develop` moves to the next patch's dev version (`uv version --bump patch --bump dev`) instead of the next minor's, and the release pull request sets the real number, so nothing decides ahead of time whether the next release is a patch, a minor or a major one. CONTRIBUTING and the CI check's message say so.
+
 ## 0.3.0 - 2026-12-12
 
 ### Upgrading from 0.2.0

@@ -60,7 +60,7 @@ There's no hotfix branch. For an urgent fix, revert or finish the unready work o
 Every merge to `main` is a release:
 
 1. Go through the [release checklist](docs/release-checklist.md), and record each manual check in the release pull request.
-2. Set the release version on `develop`: `uv version --bump stable` (`0.3.0.dev1` to `0.3.0`), or for a fix-only release, `uv version 0.2.1`. (`--bump patch` on a dev version skips ahead to `0.3.1`.)
+2. Set the release version on `develop`. Whether the release is a patch, a minor or a major one is decided here: `uv version --bump stable` drops the `.devN` (`0.3.1.dev1` to `0.3.1`), and `uv version --bump minor` or `--bump major` moves up instead (`0.3.1.dev1` to `0.4.0`). (`--bump patch` on a dev version skips ahead a patch, `0.3.1.dev1` to `0.3.2`.)
 3. Make sure `constraints.txt` matches `uv.lock`:
 
    ```bash
@@ -69,7 +69,7 @@ Every merge to `main` is a release:
 
 4. Turn the changelog's Unreleased section into the version's heading, commit, and open a pull request from `develop` into `main`. CI refuses one whose version isn't a final version higher than `main`'s, or whose `constraints.txt` is out of date.
 5. Merge it with a merge commit (never squash or rebase, so `develop` stays equal to `main`) and the subject `Release: v<version> <summary>`. After every job passes, CI tags `v<version>` and publishes the GitHub release.
-6. Fast-forward `develop` to `main` (`git switch develop && git pull && git merge --ff-only origin/main`), then start the next version there: `uv version --bump minor --bump dev` (`0.3.0` to `0.4.0.dev1`), and commit it.
+6. Fast-forward `develop` to `main` (`git switch develop && git pull && git merge --ff-only origin/main`), then start the next version there: `uv version --bump patch --bump dev` (`0.3.0` to `0.3.1.dev1`), and commit it. That assumes nothing about the next release: the release pull request sets the real number.
 
 ### When a release goes wrong
 

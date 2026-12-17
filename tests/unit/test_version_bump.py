@@ -40,7 +40,7 @@ def test_a_release_pr_that_doesnt_raise_to_a_final_version_fails_with_the_fix(ca
 def test_develop_must_carry_a_dev_release(capsys, pyproject):
     assert run(capsys, "check-dev", pyproject("a", "0.3.0.dev1")) == (0, "version 0.3.0.dev1 is a dev release", "")
     code, _, err = run(capsys, "check-dev", pyproject("b", "0.3.0"))
-    assert code == 1 and "uv version --bump minor --bump dev" in err
+    assert code == 1 and "uv version --bump patch --bump dev" in err and "--bump minor" not in err
 
 
 def test_a_dev_release_sorts_before_its_final_version(pyproject):

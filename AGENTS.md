@@ -71,5 +71,7 @@ Changes to this repo follow [CONTRIBUTING.md](CONTRIBUTING.md).
 - `uv run pytest`, `uv run ruff check`, `uv run mypy` must pass before a commit.
 - Example content uses invented companies and people only.
 - `tasks/` holds local working notes (the handoff, plans, the archived design spec) and isn't tracked.
+- This repo's project vault is `kb/`; graduated docs are in `docs/`. The vault holds the roadmap board
+  (`kb/user-stories.md`) and the open questions, and isn't tracked.
 - Skills hold no engine logic. When a skill needs something the CLI can't do, tell the user;
   building it under `src/` is a separate task, done only when the user asks, with tests.
