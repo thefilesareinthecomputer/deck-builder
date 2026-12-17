@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## Unreleased
 
+### Fixed
+
+- `import` points an image cue (`SCREENSHOT:` or `DIAGRAM:` in the notes) at the file it copied into `assets/` when the slide has one cue and shows one image. The cue used to keep its original path, so `check` counted the image twice and warned `IMAGE_NO_SLOT` on a slide that showed it. Where the match isn't clear (more than one cue or image, or a cue on a slide with no image), the cues stay as written and `import-report.md` lists them with what to do. `explain IMAGE_NO_SLOT` covers a cue that names a shown image by another path.
+
 ## 0.3.1 - 2026-12-16
 
 ### Upgrading from 0.3.0

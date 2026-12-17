@@ -27,7 +27,7 @@ from deck_builder.brand.registry import Brand
 from deck_builder.build.deck import DEFAULT_DATE
 from deck_builder.build.text import CODE_FONT_DEFAULT
 from deck_builder.build.visuals import CHART_TYPES, CODE_DESCR
-from deck_builder.images import IMAGE_EXT, WHOLE
+from deck_builder.images import IMAGE_EXT, WHOLE, cues, photo_slots, repoint
 from deck_builder.model import Bullets, Chart, Code, Deck, Image, Series, Slide, Table, Value
 from deck_builder.parse.markdown import number
 from deck_builder.validate import confined
@@ -75,6 +75,8 @@ class SlideReport:
     unplaced: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     dropped: Counter[str] = field(default_factory=Counter)
+    cues: list[str] = field(default_factory=list)  # image-cue paths left as written: no one picture to match
+    pictures: int = 0  # the pictures the slide's image fields show, for the line that explains `cues`
 
 
 @dataclass
@@ -591,6 +593,16 @@ class Importer:
         notes = ""
         if slide.has_notes_slide and slide.notes_slide.notes_text_frame is not None:
             notes = slide.notes_slide.notes_text_frame.text.strip()
+        # An image cue in the notes still names the file the original deck used, and the picture is now
+        # assets/slideNN-<hash>: one cue and one picture are the same image, so the cue takes the new name
+        # and `check` counts one image, not two. Any other count is left as written, for the report.
+        cue_paths = [c.path for c in cues(notes) if c.path]
+        shown = [img.ref for k in photo_slots(fspecs)
+                 if isinstance(img := fields.get(k), Image) and not img.ref.startswith("brand:")]
+        if len(cue_paths) == 1 and len(shown) == 1:
+            notes = repoint(notes, cue_paths[0], shown[0])
+        elif cue_paths:
+            rep.cues, rep.pictures = cue_paths, len(shown)
         if rep.unplaced:
             lines = "\n".join(f"- {u}" for u in rep.unplaced)
             # rstrip: an unplaced table's own dump ends with a newline that a reparse would trim anyway,
@@ -599,8 +611,8 @@ class Importer:
         rep.title = title
         marked = CURRENT.match(str(slide._element.cSld.get("name") or ""))  # written by the build for `current:`
         build = build_of(slide, {f.spid: name for name, f in placed.items() if f.spid}, rep)
-        # Imported images lose their screenshots/ folder and their notes' paths, so a picture the build showed
-        # whole says so itself; without it, the rebuild would crop it to fill.
+        # Imported images lose their screenshots/ folder, and a cue left as written no longer names them, so a
+        # picture the build showed whole says so itself; without it, the rebuild would crop it to fill.
         whole = any(f.whole for name, f in placed.items() if name in fields)
         return Slide(title=title, layout=key, fields=fields, notes=notes,
                      current=int(marked.group(1)) if marked else None, build=build,
@@ -738,6 +750,13 @@ def report_md(pptx: Path, brand: Brand, adopted: bool, imp: Imported, mismatched
             out.append(f"- Unplaced: {u.splitlines()[0]}")
         for s in r.skipped:
             out.append(f"- Not imported: {s}.")
+        if r.cues:
+            why = (f"The notes name {len(r.cues)} image{'s' * (len(r.cues) != 1)} and the slide shows {r.pictures}, "
+                   "so `import` can't tell which cue names which; point each cue at its file under `assets/`, or "
+                   "delete its line." if r.pictures else
+                   "The slide shows no image, and `import` copies only the images a slide shows; add the file at "
+                   "that path, or delete the cue's line.")
+            out.append(f"- Image cues kept as written: {', '.join(f'`{p}`' for p in r.cues)}. {why}")
         if r.dropped:
             out.append("- Dropped formatting: " + ", ".join(f"{v} {k}" for k, v in sorted(r.dropped.items())) + ".")
         if r.n in mismatched:

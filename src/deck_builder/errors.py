@@ -255,7 +255,8 @@ CODES: dict[str, tuple[str, str]] = {
         "has no slot for, so the image shows only in the notes. Only the image layouts (image, image-right, "
         "image-2) hold one.",
         "Move the slide to a layout the message lists; it says what each costs in cuts. Or split the slide, or "
-        "keep the image in the notes on purpose.",
+        "keep the image in the notes on purpose. When the cue means an image the slide already shows under "
+        "another path (a cue `import` kept as written, say), give the cue the image field's path.",
     ),
     "IMAGE_CROPPED": (
         "An image is cropped to fill its box, and the crop takes more than lint.max_crop percent (default 15) of "
