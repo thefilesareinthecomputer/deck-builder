@@ -2,17 +2,23 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.3.1 - 2026-12-16
+
+### Upgrading from 0.3.0
+
+- Install 0.3.1 with the command in the README's Install section. Kits and decks need no change.
 
 ### Fixed
 
 - `import` names the slides the original deck hid, in `import-report.md` and as `hidden_slides` in `--json`. deck.md can't hide a slide, so a rebuilt deck shows them; before, nothing said so.
 - `import`, `inspect` and `render` treat a slide marked `show="false"` as hidden, as they already did `show="0"`; some tools other than PowerPoint write the first form.
 - `render --slides` (and the MCP `render` tool's `slides`) no longer deletes the other slides' PNGs from an earlier run: it rewrites only the slides it renders, so a send-back that re-renders two slides leaves the rest readable. Any run still removes a `slide-NN.png` numbered past the deck's last slide.
+- Two builds that recolor the same icon at the same moment no longer collide: each writes its cached PNG through its own temporary file.
 
 ### Changed
 
 - After a release, `develop` moves to the next patch's dev version (`uv version --bump patch --bump dev`) instead of the next minor's, and the release pull request sets the real number, so nothing decides ahead of time whether the next release is a patch, a minor or a major one. CONTRIBUTING and the CI check's message say so.
+- The test suite runs in parallel, one worker per core, with `pytest-xdist` 3.8 (development only): about 2 minutes instead of 6 on an 8-core Mac. `-n0` runs it in one process.
 
 ## 0.3.0 - 2026-12-12
 
