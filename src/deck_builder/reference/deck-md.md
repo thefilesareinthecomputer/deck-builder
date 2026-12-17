@@ -74,7 +74,8 @@ deck-builder doesn't read has no effect (`UNKNOWN_KEY`); `check` warns about bot
 
 - The `##` heading fills the layout's `heading_field` (default `title`).
 - `key: value` lines right after the heading are fields. Values are YAML, so quote anything with `: `.
-  Write `caption: "Goal: 12% growth"`, not `caption: Goal: 12% growth`.
+  Write `caption: "Goal: 12% growth"`, not `caption: Goal: 12% growth`. A field line after the slide's
+  content, or notes started any way but a bare `Notes:` line, shows on the slide (`MISPLACED_LINE`).
 - Content after the fields is the `body` section. If the layout has no `body` field, it goes to
   the layout's only unfilled field of the matching kind.
 - `### name` starts the section for field `name`. Any other heading line inside a slide, such as

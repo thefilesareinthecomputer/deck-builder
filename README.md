@@ -47,7 +47,7 @@ Install a release, pinned to its tag, so `deck-builder` is on your PATH for you 
 From GitHub, with no clone:
 
 ```bash
-V=0.3.0   # the release to install
+V=0.3.1   # the release to install
 uv tool install "git+https://github.com/thefilesareinthecomputer/deck-builder@v$V" \
   -c "https://raw.githubusercontent.com/thefilesareinthecomputer/deck-builder/v$V/constraints.txt"
 ```
@@ -55,7 +55,7 @@ uv tool install "git+https://github.com/thefilesareinthecomputer/deck-builder@v$
 From a clone, which stays on whatever branch it has checked out:
 
 ```bash
-V=0.3.0
+V=0.3.1
 c="$(mktemp)" && git -C <clone> fetch --tags \
   && git -C <clone> show "v$V:constraints.txt" > "$c" \
   && uv tool install --reinstall "git+file://<clone>@v$V" -c "$c"
@@ -193,7 +193,7 @@ deck-builder import old.pptx workspace/decks/refresh --brand <slug>
 deck-builder check workspace/decks/refresh --render
 ```
 
-Your original file is never touched. Anything that doesn't fit a layout field, like SmartArt, goes into `import-report.md` and the slide's speaker notes.
+Your original file is never touched. Anything that doesn't fit a layout field, like SmartArt, goes into `import-report.md` and the slide's speaker notes. The report also lists the slides the original hid, since the rebuilt deck shows them.
 
 ## Brands
 
@@ -229,7 +229,7 @@ The agents can't run shell commands. They reach the engine only through its MCP 
 
 ## Updating
 
-The [changelog](CHANGELOG.md) lists each release. An update is the install command from Install with the new version; a rollback is the same with an older one. On each machine:
+The [changelog](CHANGELOG.md) lists each release. An update is the install command from Install with the new version; a rollback is the same with an older one, back to v0.3.0. Releases before v0.3.0 have no `constraints.txt`, so the command stops with an error and installs nothing; installing one of them means installing it unpinned, and its `skills install` links skills from a clone instead of the package, so run it again after. Release tags never move, so a version always installs the same code. On each machine:
 
 1. Run either install command with the new `V`, adding `--reinstall` to the GitHub one. Always pass `-c`: a reinstall without it drops every pin. `uv tool upgrade` never moves to a new tag, so it doesn't update a release.
 2. Run `deck-builder skills install --yes` once if you linked the skills before v0.3.0, when they were linked from the clone. The links point into the installed tool, so later updates keep them current, and `doctor` says when they need relinking. Then restart open Claude Code sessions.
@@ -245,6 +245,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and [SECU
 ```bash
 uv run pytest                          # unit, CLI and scenario tests, plus the render tier when LibreOffice is installed
 uv run pytest -m render                # the render tier only
+uv run pytest -n0 tests/unit/test_x.py # one process, for a debugger (the suite runs one worker per core)
 uv run ruff check && uv run mypy
 uv run python scripts/readme_images.py # regenerate the images in this README
 ```

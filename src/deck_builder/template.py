@@ -26,6 +26,11 @@ OBJECT_RELTYPES = {
 }
 
 
+def is_hidden(slide: Any) -> bool:
+    """Hidden in the show: `<p:sld show>` is an xsd:boolean, which PowerPoint writes as 0 and other tools as false."""
+    return slide._element.get("show") in ("0", "false")
+
+
 def open_template(path: Path) -> Any:
     """Open a .pptx or .potx. python-pptx rejects the .potx content type, so it's patched in memory."""
     if not path.is_file():

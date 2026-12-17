@@ -13,8 +13,9 @@ the tag v<version>.
 
 Versions are MAJOR.MINOR.PATCH, or MAJOR.MINOR.PATCH.devN on develop, and a dev release sorts
 before its final version (0.5.0.dev1 < 0.5.0). The uv commands for each step:
-  after a release, on develop:  uv version --bump minor --bump dev     (0.5.0 -> 0.6.0.dev1)
-  in the release PR:            uv version --bump stable               (0.6.0.dev1 -> 0.6.0)
+  after a release, on develop:  uv version --bump patch --bump dev     (0.5.0 -> 0.5.1.dev1)
+  in the release PR:            uv version --bump stable               (0.5.1.dev1 -> 0.5.1)
+                                uv version --bump minor                (0.5.1.dev1 -> 0.6.0)
   a fix-only release:           uv version 0.5.1                       (set it outright)
 
 Exit codes: 0 ok, 1 the version breaks the rule (the message says how to fix it), 2 a file is
@@ -85,7 +86,8 @@ def check_dev(pyproject: Path) -> tuple[bool, str]:
         return True, f"version {version} is a dev release"
     return False, (
         f"version is {version}, a final version; develop carries the next version as a dev "
-        "release, so run: uv version --bump minor --bump dev, then commit pyproject.toml and uv.lock"
+        "release, so run: uv version --bump patch --bump dev, then commit pyproject.toml and uv.lock "
+        "(the release pull request sets the real number)"
     )
 
 

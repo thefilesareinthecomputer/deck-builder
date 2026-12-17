@@ -94,7 +94,8 @@ TOOLS = {t.name: t for t in (
          "pattern), contact_sheets and flagged_slides.", ("render",), (
              Arg("pptx", TEXT, path=ROOT, required=True, about="the built .pptx, e.g. workspace/out/q3.pptx"),
              Arg("slides", {"type": "string", "pattern": "^[0-9]+(,[0-9]+)*$"}, "--slides",
-                 about="only these slide numbers, e.g. 3,7"),
+                 about="only these slide numbers, e.g. 3,7; the other slides' PNGs from an earlier run stay "
+                       "in place, and the contact sheets show only these slides"),
              Arg("dpi", {"type": "integer", "minimum": 48, "maximum": 300}, "--dpi",
                  about="PNG resolution (default 96, which gives 1280 px wide slides)"))),
     Tool("convert", "Convert a deck between .md, .xlsx and .csv without losing anything; refuses with "
@@ -105,7 +106,8 @@ TOOLS = {t.name: t for t in (
     Tool("import", "Turn an existing .pptx back into deck.md, assets/ and import-report.md inside the folder named "
          "by out, a deck folder such as workspace/decks/refresh (never workspace/out/, which holds built files). "
          "Give exactly one of brand (map onto an existing kit) and adopt (make a new kit from the file's own "
-         "layouts). Then read import-report.md: unplaced content is in each slide's notes.", ("import",), (
+         "layouts). Then read import-report.md: unplaced content is in each slide's notes, and hidden_slides "
+         "lists the slides the original hid, which deck.md shows.", ("import",), (
              Arg("pptx", TEXT, path=ROOT, required=True, about="the .pptx to import; treated as untrusted"),
              Arg("out", TEXT, path=ROOT, required=True, about="the folder to write into, e.g. workspace/decks/refresh"),
              Arg("brand", SLUG, "--brand", about="map onto this existing brand"),

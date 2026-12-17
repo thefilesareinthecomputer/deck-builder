@@ -34,6 +34,9 @@ deck's folder name.
 - `db brand list` shows the brands. If it reports no config, run the `deck-onboard` skill first. When
   the user names no brand and more than one is listed, ask which.
 - `db <command> --help` lists every flag a command takes; this skill names only the ones the loop uses.
+- A deck that already exists as a `.pptx` follows `references/existing-decks.md` before the loop: one the
+  user edited by hand after a build, one made with an older deck-builder version (after an update), or
+  one made elsewhere to fix up or re-brand with `import`.
 
 ## Who does what
 
@@ -64,7 +67,7 @@ decomposer ran first, the storyteller works from its `outline.md`, and the appro
 replaces the outline as the storyline. A storyboard in another deck's folder isn't this deck's
 storyline unless the user names it.
 
-At AGENTS.md's delegation threshold, hand the build loop to the `deck-builder-agent` subagent and
+At AGENTS.md's delegation threshold (writing or changing 6 or more slides, or any restructure), hand the build loop to the `deck-builder-agent` subagent and
 keep this context for the storyline and the review. It reads the sources, `brand show` and the docs
 itself, so don't load the docs here. Read the sources only to draft the storyline with the user, all in
 one turn; when the user has approved the storyline already, pass their paths without reading them,
@@ -118,8 +121,9 @@ db explain <CODE>                   # cause and fix for any issue code
    slides word for word; when it doesn't fit, show them `db check <deck> --trim` (one row per field,
    most over first) and ask for a layout with room or which lines to trim, before any of it moves to
    the notes. `INVISIBLE_CHAR`: run `db fix-text <deck>`. `OUTPUT_EDITED`: the user saved the `.pptx`
-   by hand, so build to a new file (front matter `output: ../../out/<deck>-v2.pptx`, which lands in
-   `workspace/out/`); `--force` is their call.
+   by hand, so that file is now the deck: follow `references/existing-decks.md`. A rebuild they asked
+   for goes to a new file (front matter `output: ../../out/<deck>-v2.pptx`, which lands in
+   `workspace/out/`); `--force` (on `build` or `check --render`) is their call.
    If a budget looks wrong, say so; the user changes the brand kit.
 4. **Look at flagged slides only.** `check --render --json` returns `flagged_slides` (each with its
    `slide` number and `codes`), `contact_sheets`, and `slide_png` (the `slide-NN.png` pattern in
@@ -189,75 +193,6 @@ a restructure, report a slide-mapping table: old slide, new slide, what changed.
 A wording pass over slides the user already has (tightening, a tone change, a rewrite) shows them a
 `slide | field | old | new` table first, and applies only the lines they approve. A
 `deck-builder-agent` asked for a wording pass returns that table instead of editing.
-
-## When the user edits the built deck by hand
-
-Once the user edits the `.pptx` themselves, that file is the deck. Never rebuild over it (`build`
-refuses to replace a hand-edited output unless given `--force`, which only the user decides), and
-leave `deck.md` alone until they ask. New slides they'll paste into their file go in a separate deck
-folder. To learn from their edits and write the next slides their way:
-
-1. `diff <(db inspect <built.pptx> --text) <(db inspect <their.pptx> --text)` lists every line they
-   changed, slide by slide, with `code`, bold and links marked as in deck.md. A moved slide shows as
-   removed in one place and added in another. `db inspect <their.pptx> --index` lists their slides
-   by position, shown number, section and title.
-2. Name the rules their edits show, such as "subtitles are full sentences" or "name the real table",
-   each with two or three of their own lines as examples, and show the list to the user.
-3. With their OK, add the rules to the brand's `voice:` lines (a `brand.yaml` change, so through the
-   `deck-brand` skill). `brand show` prints them, so every later deck and agent follows them, and the
-   kit needs no regenerating.
-4. To bring their wording back into `deck.md`, edit it slide by slide from the diff with their OK,
-   keeping their lines as written.
-
-## A deck made with an older version
-
-After the user updates deck-builder, run `db doctor` once, then `db check <deck> --json` on each deck
-before editing it. These are the results an older deck can show:
-
-- `KIT_STALE`: an older version made the brand kit. The kit still builds as before, without the newer
-  layouts and styling. Ask the user before upgrading it, since that changes how their decks look and
-  replaces budgets they tuned; the `deck-brand` skill does it with `db brand init <slug> --force`,
-  which keeps the kit as it was in its `backups/` folder and lists the budgets that changed. Afterward, `db brand show <slug>` lists the layouts and
-  `db docs design` says what each is for.
-- `KIND_MISMATCH` on text that holds a fenced code block: that's a code block now, so move it to a
-  `code` slide or make it inline code.
-- Warnings such as `PROSE_TELL` or `CODE_LONG`: fix the ones the user wants fixed, and leave text
-  they didn't ask about.
-- A rebuild can look different from the old `.pptx` (quieter charts, code in Menlo). Render it and
-  show the user before they replace a file they've already sent.
-
-## Fix up or re-brand an existing .pptx
-
-A `.pptx` this workspace built (`workspace/out/<name>.pptx`) already has its source in
-`workspace/decks/<name>/`: edit that and rebuild, since fonts and sizes come from the brand kit.
-What follows is for a `.pptx` made elsewhere.
-
-Use this for "fix the fonts", "align the formatting", "fix the slide numbers", "make this deck
-match our brand", or a deck with many contributors that should look like one. The engine never
-edits the old file in place: `import` turns it back into `deck.md`, and the rebuild takes every
-font, size, color and position from the brand, with slide numbers on every content slide where the
-brand has them (`slide_numbers: false` in front matter turns them off). The original .pptx is never modified.
-If the source folder holds both a `.pptx` and a `.pdf` of the same deck, the `.pptx` is the
-content source for `import`; the `.pdf` is the visual reference, since a LibreOffice render can
-substitute fonts.
-
-1. Copy the user's `.pptx` into `workspace/decks/<deck>/source/` if it isn't in the workspace, then
-   `db import workspace/decks/<deck>/source/<file>.pptx workspace/decks/<deck> --brand <slug>` maps it
-   onto an existing kit (also how a deck is re-branded). `--adopt <new-slug>` instead makes a kit from
-   the file's own masters and layouts; that's a new brand kit, so ask the user first and continue with
-   the `deck-brand` skill for its names and budgets.
-2. Read `workspace/decks/<deck>/import-report.md` with the user. It names each slide's layout and how it matched,
-   what couldn't be placed, and the formatting that was dropped on purpose. Unplaced content sits in
-   each slide's notes under "Unplaced from the original:".
-3. Resolve each unplaced item and every budget issue by editing `deck.md`: move content into a
-   field, split the slide, or cut it with the user's OK. Then `db check workspace/decks/<deck> --render
-   --json`, at most twice as in the loop above.
-4. Render the original from a copy, since `render` writes its folder beside the file it's given and
-   `source/` holds only inputs: copy it to `workspace/scratch/<deck>/original.pptx`, then
-   `db render workspace/scratch/<deck>/original.pptx` (the sheets land in
-   `workspace/scratch/<deck>/original.render/`).
-5. Show the old and new contact sheets side by side, and report a slide-mapping table: old
-   slide, new slide, what changed.
 
 ## Other paths
 

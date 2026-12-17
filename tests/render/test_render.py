@@ -110,13 +110,34 @@ def test_a_table_that_overruns_its_area_is_reported(project, capsys):
     assert "Table" in issue["message"]
 
 
-def test_render_selected_slides_only(project, capsys):
+def slide_pngs(render_dir):
+    return {p.name: p.stat().st_mtime_ns for p in Path(render_dir).glob("slide-*.png")}
+
+
+def test_render_slides_rewrites_only_those_slides_and_keeps_the_rest(project, capsys):
     deck = project / "workspace" / "decks" / "how-it-works" / "deck.md"
     run("--config", cfg(project), "build", str(deck), capsys=capsys)
     pptx = project / "workspace" / "out" / "how-it-works.pptx"
+    code, out = run("--config", cfg(project), "render", str(pptx), capsys=capsys)
+    assert code == 0, out["issues"]
+    render_dir = Path(out["render_dir"])
+    full = slide_pngs(render_dir)
+    assert len(full) == 15
+    stray = render_dir / "slide-16.png"  # as an earlier build with 16 slides would leave it
+    shutil.copy(render_dir / "slide-01.png", stray)
+
     code, out = run("--config", cfg(project), "render", str(pptx), "--slides", "2,5", capsys=capsys)
     assert code == 0, out["issues"]
-    assert sorted(p.name for p in Path(out["render_dir"]).glob("slide-*.png")) == ["slide-02.png", "slide-05.png"]
+    after = slide_pngs(render_dir)
+    assert sorted(after) == sorted(full)  # the other 13 kept, the stray slide-16 gone
+    assert sorted(n for n in after if after[n] != full[n]) == ["slide-02.png", "slide-05.png"]
+    # the contact sheets show this run's slides only, and no sheet from the full run is left beside them
+    assert sorted(render_dir.glob("contact-*.png")) == sorted(Path(p) for p in out["contact_sheets"])
+
+    shutil.copy(render_dir / "slide-01.png", stray)
+    code, out = run("--config", cfg(project), "render", str(pptx), capsys=capsys)
+    assert code == 0, out["issues"]
+    assert not stray.exists()
 
 
 @pytest.mark.parametrize("args, message", [

@@ -57,4 +57,5 @@ def test_text_that_fits_its_lines_renders_without_overflow(tmp_path, capsys, slu
     budget = {(i["code"], i["severity"]) for i in out["issues"] if i["code"].startswith("BUDGET_")}
     assert budget == {("BUDGET_CHARS", "warning")}
     assert not [i for i in out["issues"] if i["code"] == "OVERFLOW_MEASURED"]
-    assert {c for f in out["flagged_slides"] for c in f["codes"]} <= {"BUDGET_CHARS", "WORDS_MANY"}
+    # a character count over budget whose lines fit is no reason to open the slide's image: the render measured it
+    assert {c for f in out["flagged_slides"] for c in f["codes"]} <= {"WORDS_MANY"}

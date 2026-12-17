@@ -20,6 +20,7 @@ from deck_builder.brand.registry import Brand
 from deck_builder.build.visuals import (
     CELL_PAD_EMU,
     CHAR_EM,
+    CHART_TYPES,
     CODE_TITLE_LINES,
     TABLE_DEFAULTS,
     column_widths,
@@ -30,7 +31,6 @@ from deck_builder.images import IMAGE_EXT
 from deck_builder.model import Chart, Code, Deck, Icon, Image, Slide, Table, Value, kind_of
 
 STARTER_ICONS = Path(__file__).resolve().parent / "data" / "icons"  # alpha masks every brand can use
-CHART_TYPES = ("column", "stacked-column", "bar", "stacked-bar", "line", "pie", "doughnut")
 EMU_PER_PT = 12700
 INLINE = [
     (re.compile(r"\[([^\]]+)\]\([^)]+\)"), r"\1"),

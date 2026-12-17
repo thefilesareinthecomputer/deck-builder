@@ -19,6 +19,7 @@ from pptx.oxml.ns import nsdecls, qn
 from deck_builder import __version__, confine, images
 from deck_builder import template as tpl
 from deck_builder.assets import recolor_icon, sha256_file
+from deck_builder.brand.generate import SLIDENUM_FIELD  # the fallback when a layout's field has no usable id
 from deck_builder.brand.registry import Brand
 from deck_builder.build.motion import Step, add_fade
 from deck_builder.build.normalize import content_digest, normalize
@@ -31,7 +32,6 @@ from deck_builder.validate import asset_source, plain, resolve_asset, text_of
 EMU_PER_INCH = 914400
 MIN_DPI = 150
 DEFAULT_DATE = dt.date(2000, 1, 1)
-SLIDENUM_FIELD = "{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}"  # used when the layout's field has no usable id
 FIELD_ID = re.compile(r"\{[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}")
 OFF = {"false", "no", "off", "0"}
 
@@ -157,8 +157,8 @@ class Builder:
     """Adds a validated deck's slides to a presentation one at a time, filling each layout's placeholders
     from the slide's fields and collecting build-time issues (such as ASSET_LOW_RES) in `issues`."""
 
-    def __init__(self, brand: Brand, deck_dir: Path, cache_dir: Path, numbers: bool = True,
-                 footer: str | None = None, first: int = 1) -> None:
+    def __init__(self, brand: Brand, deck_dir: Path, cache_dir: Path, numbers: bool, footer: str | None,
+                 first: int) -> None:
         self.brand = brand
         self.deck_dir = deck_dir
         self.cache_dir = cache_dir
@@ -260,7 +260,7 @@ class Builder:
 
 
 def build(deck: Deck, brand: Brand, deck_path: Path, out_path: Path, cache_dir: Path, content_sha: str,
-          keep_template_slides: bool = False, force: bool = False) -> tuple[dict[str, Any], list[Issue]]:
+          force: bool = False) -> tuple[dict[str, Any], list[Issue]]:
     """content_sha identifies the deck's content independent of its file format (see pipeline.content_sha)."""
     assert brand.template is not None
     mpath = manifest_path(out_path)
@@ -278,8 +278,7 @@ def build(deck: Deck, brand: Brand, deck_path: Path, out_path: Path, cache_dir: 
                            f"`output: {out_path.stem}-v2.pptx`, or `build -o <new path>`. Replacing it with "
                            "--force loses those edits, so only the user decides that.", code="OUTPUT_EDITED")
     prs = tpl.open_template(brand.template)
-    if not keep_template_slides:
-        tpl.remove_all_slides(prs)
+    tpl.remove_all_slides(prs)
     layouts = tpl.layouts(prs)
     b = Builder(brand, deck_path.parent, cache_dir, *furniture_settings(deck.meta), first_number(deck.meta))
     slides = [b.slide(prs, layouts, s, n) for n, s in enumerate(deck.slides, start=1)]

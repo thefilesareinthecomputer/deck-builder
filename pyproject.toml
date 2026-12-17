@@ -1,6 +1,6 @@
 [project]
 name = "deck-builder"
-version = "0.3.0"
+version = "0.3.1"
 description = "Deterministic, template-driven builder for editable PowerPoint decks from markdown or spreadsheets"
 readme = "README.md"
 license = "MIT"
@@ -37,6 +37,7 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "types-pyyaml",
+    "pytest-xdist>=3.8,<3.9",
 ]
 
 [build-system]
@@ -63,7 +64,9 @@ markers = [
     "render: needs LibreOffice or PowerPoint, and poppler",
     "office: needs Microsoft PowerPoint for Mac; run by hand before a release",
 ]
-addopts = "-m 'not office'"
+# Tests run in parallel, one worker per core (pytest-xdist); worksteal evens out the slow render tests.
+# Pass -n0 to run in one process, e.g. to step through a test with a debugger.
+addopts = "-m 'not office' -n auto --dist worksteal"
 
 [tool.ruff]
 line-length = 120

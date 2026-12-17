@@ -8,7 +8,7 @@ outside every allowed root, so checking only the original argument doesn't confi
 from it. `guard` is the one check used at every such point, right before the path is read, written
 or deleted.
 
-Outside an MCP call `active()` is unset and `guard` does nothing, so the plain CLI keeps working for
+Outside an MCP call no `scoped` block is active and `guard` does nothing, so the plain CLI keeps working for
 any path a user passes directly - there's no "workspace" to confine a local, trusted invocation to.
 """
 from __future__ import annotations
@@ -33,8 +33,14 @@ def scoped(*roots: Path) -> Iterator[None]:
         _roots.reset(token)
 
 
-def active() -> tuple[Path, ...] | None:
-    return _roots.get()
+def allows(path: Path) -> bool:
+    """Whether `guard` would accept path: always outside `scoped`, else only a path that resolves inside a root.
+    For code that lists or hints at paths it found itself, which must skip, not refuse, what lies outside."""
+    roots = _roots.get()
+    if roots is None:
+        return True
+    resolved = path.resolve()
+    return any(resolved.is_relative_to(r) for r in roots)
 
 
 def guard(path: Path, what: str = "path") -> Path:
@@ -46,10 +52,6 @@ def guard(path: Path, what: str = "path") -> Path:
     when a path argument is first accepted: anything appended or derived afterward needs the same
     check again.
     """
-    roots = _roots.get()
-    if roots is None:
-        return path
-    resolved = path.resolve()
-    if not any(resolved.is_relative_to(r) for r in roots):
+    if not allows(path):
         raise EnvError(f"{what} {path} resolves outside the allowed area; refusing to use it")
     return path

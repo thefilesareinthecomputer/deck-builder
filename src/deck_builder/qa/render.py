@@ -15,11 +15,22 @@ from deck_builder.brand.registry import Brand
 from deck_builder.build.deck import manifest_path
 from deck_builder.errors import EnvError, Issue
 from deck_builder.qa import backends, fonts, images, measure
-from deck_builder.template import open_template
+from deck_builder.template import is_hidden, open_template
 
 FLAG_CODES = {"OVERFLOW_MEASURED", "EMPTY_PLACEHOLDER", "ASSET_LOW_RES"}
 VISUAL = {PP_PLACEHOLDER.PICTURE, PP_PLACEHOLDER.CHART, PP_PLACEHOLDER.TABLE}
 RENDER_FILES = re.compile(r"deck\.pdf|slide-\d+\.png|contact-\d+\.png")
+SLIDE_PNG = re.compile(r"slide-(\d+)\.png")
+
+
+def replaced_by_run(name: str, pages: list[int] | None, total: int) -> bool:
+    """Whether a run deletes this file from the render folder first. Every run writes deck.pdf and the contact
+    sheets anew; a partial run (`pages`) keeps the other slides' PNGs, but not one past the deck's last slide."""
+    m = SLIDE_PNG.fullmatch(name)
+    if m is None:
+        return RENDER_FILES.fullmatch(name) is not None
+    n = int(m.group(1))
+    return not pages or n in pages or n > total
 
 
 @dataclass
@@ -42,9 +53,9 @@ class Rendered:
 
 
 def hidden_slide_numbers(prs: Any) -> list[int]:
-    """Slide numbers (1-indexed) marked hidden (`<p:sld show="0">`): LibreOffice leaves these out of the
-    PDF entirely, so PDF page order skips them."""
-    return [n for n, slide in enumerate(prs.slides, start=1) if slide._element.get("show") == "0"]
+    """Slide numbers (1-indexed) marked hidden: LibreOffice leaves these out of the PDF entirely, so PDF
+    page order skips them."""
+    return [n for n, slide in enumerate(prs.slides, start=1) if is_hidden(slide)]
 
 
 def stale_build_check(pptx: Path, manifest: dict[str, Any] | None) -> list[Issue]:
@@ -94,11 +105,11 @@ def render(pptx: Path, backend: str, dpi: int, batch: int, pages: list[int] | No
     confine.guard(out_dir, "the render folder")
     if out_dir.exists():
         # only ever touch a folder this command made (it holds deck.pdf, or nothing), and in it only the files
-        # render writes, so anything else kept there survives
+        # this run replaces, so anything else kept there survives
         if not (out_dir / "deck.pdf").is_file() and any(out_dir.iterdir()):
             raise EnvError(f"{out_dir} exists and wasn't made by deck-builder render; move it and retry")
         for f in out_dir.iterdir():
-            if f.is_file() and RENDER_FILES.fullmatch(f.name):
+            if f.is_file() and replaced_by_run(f.name, pages, total):
                 f.unlink()
     out_dir.mkdir(parents=True, exist_ok=True)
     pdf = out_dir / "deck.pdf"

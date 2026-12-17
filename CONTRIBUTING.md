@@ -49,7 +49,7 @@ A pull request says what changed and why, how you tested it (the commands and th
 
 ## Branches
 
-Work happens on `develop`, the default branch, and pull requests target it. `main` holds releases and changes only through a pull request from `develop`, for everyone, admins included; CodeQL must report no high or critical security alert and no error-level alert before it merges. Neither branch can be force-pushed or deleted. Dependabot opens its updates against `develop`, each at least 7 days after its release except security fixes, and they reach `main` with the next release. Dependabot updates `uv.lock` but not `constraints.txt`, so after merging its pull requests, regenerate `constraints.txt` on `develop` (the command is under Releases).
+Work happens on `develop`, the default branch, and pull requests target it. `main` holds releases and changes only through a pull request from `develop`, for everyone, admins included; CodeQL must report no high or critical security alert and no error-level alert before it merges. Neither branch can be force-pushed or deleted. Release tags (`v*`) can be created but never moved or deleted, by anyone, since every pinned install trusts its tag. Dependabot opens its updates against `develop`, each at least 7 days after its release except security fixes, and they reach `main` with the next release. Dependabot updates `uv.lock` but not `constraints.txt`, so after merging its pull requests, regenerate `constraints.txt` on `develop` (the command is under Releases).
 
 There's no hotfix branch. For an urgent fix, revert or finish the unready work on `develop`, make the fix there, and release at once.
 
@@ -60,7 +60,7 @@ There's no hotfix branch. For an urgent fix, revert or finish the unready work o
 Every merge to `main` is a release:
 
 1. Go through the [release checklist](docs/release-checklist.md), and record each manual check in the release pull request.
-2. Set the release version on `develop`: `uv version --bump stable` (`0.3.0.dev1` to `0.3.0`), or for a fix-only release, `uv version 0.2.1`. (`--bump patch` on a dev version skips ahead to `0.3.1`.)
+2. Set the release version on `develop`. Whether the release is a patch, a minor or a major one is decided here: `uv version --bump stable` drops the `.devN` (`0.3.1.dev1` to `0.3.1`), and `uv version --bump minor` or `--bump major` moves up instead (`0.3.1.dev1` to `0.4.0`). (`--bump patch` on a dev version skips ahead a patch, `0.3.1.dev1` to `0.3.2`.)
 3. Make sure `constraints.txt` matches `uv.lock`:
 
    ```bash
@@ -69,7 +69,15 @@ Every merge to `main` is a release:
 
 4. Turn the changelog's Unreleased section into the version's heading, commit, and open a pull request from `develop` into `main`. CI refuses one whose version isn't a final version higher than `main`'s, or whose `constraints.txt` is out of date.
 5. Merge it with a merge commit (never squash or rebase, so `develop` stays equal to `main`) and the subject `Release: v<version> <summary>`. After every job passes, CI tags `v<version>` and publishes the GitHub release.
-6. Fast-forward `develop` to `main` (`git switch develop && git pull && git merge --ff-only origin/main`), then start the next version there: `uv version --bump minor --bump dev` (`0.3.0` to `0.4.0.dev1`), and commit it.
+6. Fast-forward `develop` to `main` (`git switch develop && git pull && git merge --ff-only origin/main`), then start the next version there: `uv version --bump patch --bump dev` (`0.3.0` to `0.3.1.dev1`), and commit it. That assumes nothing about the next release: the release pull request sets the real number.
+
+### When a release goes wrong
+
+Release tags never move and are never deleted (a ruleset enforces it, for admins too), so every fix goes forward.
+
+- **The build or release job fails before the tag exists:** re-run it when the failure was transient. When the fix needs a change, make it on `develop` and release it as the next patch version (`uv version 0.3.1`); the untagged version is skipped, since CI only accepts a version higher than `main`'s.
+- **The release job fails after GitHub created the tag:** the release is out, since installs come from the tag. Add any missing wheel or sdist with `gh release upload v<version> dist/*` from a local `uv build` of the tag.
+- **A release is bad:** revert or finish the unready work on `develop`, fix the problem there, and release a patch version (`uv version 0.3.1`, then steps 1 to 6). Say in the changelog which version to skip, and tell users to roll back by installing the previous tag, as the README's Updating section shows.
 
 ## Security
 

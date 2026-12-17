@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +43,7 @@ def inventory_brand(brand: Any) -> list[dict[str, Any]]:
         if not confined(full, brand.path):
             out.append({"id": f"brand:logo/{lid}", "class": "logo", "outside": True})
             continue
-        out.append({**_image_entry(f"brand:logo/{lid}", "logo", full, brand.path)})
+        out.append(_image_entry(f"brand:logo/{lid}", "logo", full, brand.path))
     icons = brand.meta.get("icons") or {}
     icons_dir = brand.path / str(icons["dir"]) if icons.get("dir") else None
     own: set[str] = set()
@@ -162,7 +163,12 @@ def recolor_icon(src: Path, hex_color: str, cache_dir: Path) -> Path:
     r, g, b = (int(hex_color[i : i + 2], 16) for i in (0, 2, 4))
     filled = PILImage.new("RGBA", alpha.size, (r, g, b, 255))
     filled.putalpha(alpha)
-    tmp = out.with_suffix(".tmp")
-    filled.save(tmp, format="PNG", optimize=False)
-    tmp.replace(out)
+    # a temp file of its own, so two builds filling the same icon at once can't replace each other's half-written file
+    with tempfile.NamedTemporaryFile(dir=cache_dir, suffix=".tmp", delete=False) as tmp:
+        try:
+            filled.save(tmp, format="PNG", optimize=False)
+        except BaseException:
+            Path(tmp.name).unlink(missing_ok=True)  # leave no half-written file behind; the error still raises
+            raise
+    Path(tmp.name).replace(out)
     return out

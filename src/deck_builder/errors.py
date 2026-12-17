@@ -68,6 +68,14 @@ CODES: dict[str, tuple[str, str]] = {
         "Start a slide with a `## ` heading (a title slide: `## <title>` with `layout: title`), put the deck "
         "title in the front matter's `title:`, or delete the text.",
     ),
+    "MISPLACED_LINE": (
+        "A line that looks meant for somewhere else lands on the slide as text: a `name: value` field line "
+        "written after the slide's content, or a speaker notes marker written as `Speaker notes:` or "
+        "`Notes: <text>` instead of a line holding only `Notes:`.",
+        "Move the field line up, right under the slide's `## ` heading with the other field lines. For speaker "
+        "notes, put `Notes:` on a line of its own after the slide's content; everything below it is notes. If "
+        "the line is meant as slide text, reword it so it doesn't start with `name:`.",
+    ),
     "UNKNOWN_FIELD": (
         "A slide sets a field its layout doesn't have.",
         "Use the layout's field names from `brand show`, or switch to a layout that has the field.",

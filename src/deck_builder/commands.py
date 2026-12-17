@@ -133,8 +133,25 @@ def schema_cmd(args: argparse.Namespace) -> Result:
     return r
 
 
+# What each brand action reads, so an input it would ignore is refused rather than dropped without a word.
+BRAND_INPUTS = {"list": (), "show": ("slug",), "check": ("slug",), "init": ("slug", "from_", "out", "force"),
+                "adopt": ("slug", "template", "out", "force"), "add-asset": ("slug", "file", "as_", "force"),
+                "copy": ("slug", "file")}
+BRAND_INPUT_NAMES = {"slug": "the slug", "file": "the second argument", "from_": "--from", "template": "--template",
+                     "as_": "--as", "out": "--out", "force": "--force"}
+
+
+def _refuse_unused_brand_inputs(args: argparse.Namespace) -> None:
+    takes = BRAND_INPUTS[args.action]
+    unused = [name for k, name in BRAND_INPUT_NAMES.items() if k not in takes and getattr(args, k)]
+    if unused:
+        uses = ", ".join(BRAND_INPUT_NAMES[k] for k in takes) or "nothing else"
+        raise EnvError(f"brand {args.action} doesn't use {', '.join(unused)}; it takes {uses}")
+
+
 def brand_cmd(args: argparse.Namespace) -> Result:
     cfg = _cfg(args)
+    _refuse_unused_brand_inputs(args)
     r = Result(command=f"brand {args.action}")
     if args.action == "list":
         brands, issues = registry.discover(cfg)
@@ -679,7 +696,10 @@ def import_cmd(args: argparse.Namespace) -> Result:
     cfg = _cfg(args)
     src = Path(args.pptx)
     if src.suffix.lower() != ".pptx" or not src.is_file():
-        raise EnvError(f"import takes an existing .pptx file, not {src}")
+        if src.suffix.lower() in pipeline.FORMATS:
+            raise EnvError(f"import takes an existing .pptx file, not {src}; to make a .pptx from a deck file, "
+                           f"run `deck-builder build {src}`")
+        raise EnvError(f"import takes an existing .pptx file, not {src}" + ("" if src.exists() else " (not found)"))
     out = Path(args.out)
     if (out / "deck.md").exists() and not args.force:
         raise EnvError(f"{out / 'deck.md'} exists; pass --force to replace it")
@@ -729,6 +749,7 @@ def import_cmd(args: argparse.Namespace) -> Result:
     dropped = sum(sum(x.dropped.values()) for x in imp.reports)
     r.data.update({"output": str(deck_md), "report": str(report), "brand": brand.slug, "slides": len(imp.reports),
                    "images": len(imp.assets), "unplaced": unplaced, "dropped": dropped,
+                   "hidden_slides": [x.n for x in imp.reports if x.hidden],
                    "layouts": [{"slide": x.n, "layout": x.layout, "match": x.match} for x in imp.reports]})
     r.summary = (f"{'ok' if r.ok else 'failed'} import {src.name}: {_count(len(imp.reports), 'slide')} into {deck_md}, "
                  f"{len(imp.assets)} images, {unplaced} unplaced, {dropped} dropped formatting; read {report.name}")
@@ -742,7 +763,8 @@ def render_cmd(args: argparse.Namespace) -> Result:
         raise EnvError(f"render takes a built .pptx, not {pptx.name}; run `deck-builder check {pptx} --render` "
                        "to build and render a deck in one step")
     if not pptx.is_file():
-        raise EnvError(f"not found: {pptx}")
+        raise EnvError(f"not found: {pptx}; build it first, or build and render in one step with "
+                       "`deck-builder check <deck> --render`")
     if pptx.suffix.lower() != ".pptx":
         raise EnvError(f"render takes a .pptx file, not {pptx.suffix or 'a file with no extension'}")
     r = Result(command="render", data={"input": str(pptx)})
@@ -764,6 +786,8 @@ def assets_cmd(args: argparse.Namespace) -> Result:
         if target.suffix.lower() not in pipeline.FORMATS and not target.is_dir():
             raise EnvError(f"--images takes a deck (deck.md, deck.xlsx or deck.csv, or its folder), not {target}")
         return _image_rows(pipeline.deck_path(target), cfg, r)
+    if target.is_dir() and any((target / name).is_file() for name in pipeline.DECK_FILES):
+        target = pipeline.deck_path(target)  # a deck folder, as check and build take
     if target.suffix.lower() in pipeline.FORMATS:
         loaded = pipeline.load_deck(target)
         brand = pipeline.brand_for(loaded.deck, target, cfg)
@@ -818,7 +842,7 @@ def _image_rows(path: Path, cfg: cfgmod.Config, r: Result) -> Result:
 def inspect_cmd(args: argparse.Namespace) -> Result:
     path = Path(args.template)
     if not path.is_file():
-        raise EnvError(f"template not found: {path}")
+        raise EnvError(f"not found: {path}; inspect takes a .pptx or .potx file")
     r = Result(command="inspect")
     if args.text or args.index:
         found = slide_text.slides(path)
@@ -849,30 +873,40 @@ def check(args: argparse.Namespace) -> Result:
     path = pipeline.deck_path(Path(args.deck))
     r = Result(command="check", data={"input": str(path)})
     if not args.render:
+        for flag, given in (("--force", args.force), ("--backend", args.backend)):
+            if given:
+                raise EnvError(f"{flag} applies only with --render; add --render or drop {flag}")
         deck, brand = _validated(path, cfg, r, args.brand)
         if deck is not None and brand is not None:
             r.data.update(_furniture(deck, brand))
         r.summary = (f"{'ok' if r.ok else 'failed'} check {path.name}: {_count(r.data['slides'], 'slide')}, {_tally(r)}"
                      f"{_numbers_said(r)}")
-        if getattr(args, "trim", False):
-            _trim(r, path)
-        return r
+    else:
+        _check_render(r, path, cfg, args)
+    if getattr(args, "trim", False):
+        _trim(r, path)
+    return r
+
+
+def _check_render(r: Result, path: Path, cfg: cfgmod.Config, args: argparse.Namespace) -> None:
+    """check --render: build, render and measure, reporting into r."""
     qa_backends.choose(args.backend or cfg.render.backend)  # no renderer: say so before building anything
     done = _build_one(path, cfg, args, None, None, r)
     if done:
         r.data.update(done)
-        build_flags = [i for i in r.issues if i.slide is not None]  # e.g. ASSET_LOW_RES, raised at build
+        # a slide's issues send its image to be looked at (ASSET_LOW_RES, IMAGE_NO_SLOT), except a character count
+        # over budget whose lines fit (BUDGET_CHARS as a warning): the render measures the text itself
+        build_flags = [i for i in r.issues if i.slide is not None
+                       and not (i.code == "BUDGET_CHARS" and i.severity == "warning")]
         _render_into(r, Path(done["output"]), cfg, args.backend, None)
         _merge_flagged_slides(r, build_flags)
         flagged = ", ".join(str(f["slide"]) for f in r.data.get("flagged_slides", [])) or "none"
         hidden = ", ".join(str(n) for n in r.data.get("hidden_slides", [])) or "none"
         r.summary = (f"{'ok' if r.ok else 'failed'} check --render {path.name}: {_count(r.data['slides'], 'slide')}, "
-                     f"flagged {flagged}, hidden {hidden}, {_tally(r)}{_numbers_said(r)}")
+                     f"flagged {flagged}, hidden {hidden}, {_tally(r)}{_numbers_said(r)}; "
+                     f"images in {r.data['render_dir']}")
     else:
         r.summary = f"failed check --render {path.name}: nothing was built or rendered, {_tally(r)}"
-    if getattr(args, "trim", False):
-        _trim(r, path)
-    return r
 
 
 def _trim(r: Result, path: Path) -> None:
