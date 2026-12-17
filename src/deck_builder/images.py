@@ -54,13 +54,13 @@ def cues(notes: str) -> list[Cue]:
 def repoint(notes: str, old: str, new: str) -> str:
     """The notes with each image cue that names the file `old` naming `new` instead; every other character,
     the rest of the cue's line included, stays as written."""
-    lines = notes.split("\n")
+    lines = notes.splitlines(keepends=True)  # the line ends `cues` reads, each kept as it was
     for i, ln in enumerate(lines):
         m = CUE.match(ln)
         if m and _cue_path(m.group(2)) == old:
             at = m.start(2)
             lines[i] = ln[:at] + ln[at:].replace(old, new, 1)
-    return "\n".join(lines)
+    return "".join(lines)
 
 
 def photo_slots(fspecs: dict[str, Any]) -> list[str]:
