@@ -48,3 +48,29 @@ def test_libreoffice_runs_with_that_environment(tmp_path, monkeypatch):
     with contextlib.suppress(backends.EnvError):
         backends.libreoffice(pptx, tmp_path / "d.pdf")
     assert seen["env"]["FONTCONFIG_FILE"].endswith("fonts.conf")
+
+
+def test_libreoffice_reuses_cached_profile_and_falls_back_when_locked(tmp_path, monkeypatch):
+    profiles = []
+
+    def fake_run(cmd, **kw):
+        profiles.append(next(a for a in cmd if a.startswith("-env:UserInstallation=")))
+        outdir = Path(cmd[cmd.index("--outdir") + 1])
+        (outdir / "d.pdf").write_bytes(b"%PDF-1.4\n")
+        return backends.subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(backends.tools, "soffice", lambda: "/usr/bin/soffice")
+    monkeypatch.setattr(backends.subprocess, "run", fake_run)
+    pptx = tmp_path / "d.pptx"
+    pptx.write_bytes(b"")
+    cache = tmp_path / "lo-profile"
+
+    backends.libreoffice(pptx, tmp_path / "out1.pdf", profile_dir=cache)
+    backends.libreoffice(pptx, tmp_path / "out2.pdf", profile_dir=cache)
+    assert profiles[0] == profiles[1]
+    assert str(cache / "user") in profiles[0]
+
+    # When locked by another render, falls back to a throwaway profile instead of failing
+    (cache / ".lock").write_text("busy")
+    backends.libreoffice(pptx, tmp_path / "out3.pdf", profile_dir=cache)
+    assert profiles[2] != profiles[0]

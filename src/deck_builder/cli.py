@@ -48,7 +48,7 @@ an output someone edited by hand (OUTPUT_EDITED). Errors go to stderr, or into t
 BRAND_ACTIONS = """\
 actions, and what each takes (anything else is refused):
   list                                  the brands: slug, version, valid, path
-  show SLUG                             a kit's layouts, each field's budget, colors, logos, icons
+  show SLUG [--compact]                 a kit's layouts, each field's budget, colors, logos, icons
   check SLUG                            check a kit: schemas, template, assets, contrast
   init SLUG --from BRAND_YAML [--out DIR] [--force]
                                         generate a kit from a brand.yaml whose slug: is SLUG
@@ -111,6 +111,25 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p.add_argument("--force", action="store_true",
                    help="replace the generated files of an existing kit, or an existing asset; the whole kit is "
                         "copied to <kit>/backups/<time>/ first")
+    p.add_argument("--compact", action="store_true",
+                   help="show: print a dense one-line-per-layout cheat sheet for agents")
+    p = add("paths", "print the resolved workspace and per-deck input, staging and output paths", commands.paths_cmd)
+    p.add_argument("deck", nargs="?",
+                   help="optional deck slug (under workspace/decks/), deck folder, or deck file")
+    p = add("new", "scaffold a new deck folder with source/, assets/, screenshots/ and a starter deck.md",
+            commands.new_cmd)
+    p.add_argument("name", help="deck slug (lowercase letters, digits, hyphens, e.g. q4-plan)")
+    p.add_argument("--brand", help="brand slug for front matter (default: config default_brand or neutral)")
+    p.add_argument("--dir", help="create the deck in this folder instead of workspace/decks/<name>")
+    p.add_argument("--title", help="title for the starter deck (default: derived from name)")
+    p.add_argument("--force", action="store_true", help="replace an existing deck.md in the target folder")
+    p = add("stage", "copy user input files into a deck's source/, assets/ or assets/screenshots/ folder",
+            commands.stage_cmd)
+    p.add_argument("deck", help="deck slug (under workspace/decks/), deck folder, or deck file")
+    p.add_argument("files", nargs="+", help="one or more source files or images to copy in (originals stay untouched)")
+    p.add_argument("--as", dest="as_", choices=["source", "asset", "screenshot"], default=None,
+                   help="where to place the files (default: images -> assets/, everything else -> source/)")
+    p.add_argument("--force", action="store_true", help="replace an existing staged file of the same name")
     p = add("inspect", "list a template's layouts and placeholders, or the words on every slide of any .pptx",
             commands.inspect_cmd)
     p.add_argument("template", help="a .potx or .pptx")
@@ -135,6 +154,9 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
                    "over first: trim (doesn't fit its box) or fits (over a rough count only)")
     p.add_argument("--backend", choices=["auto", "powerpoint", "libreoffice"], default=None,
                    help="only with --render: default from config: auto prefers LibreOffice, then PowerPoint")
+    p.add_argument("-o", "--output",
+                   help="only with --render: the .pptx to write, or an existing folder to write it in "
+                        "(the .render/ folder goes beside it)")
     p.add_argument("--force", action="store_true",
                    help="only with --render: replace the output even if it was hand-edited after a previous build")
     p = add("build", "build a deck into a .pptx", commands.build)
@@ -217,6 +239,7 @@ def run(handler: Handler, args: argparse.Namespace) -> Result:
         result.data["error"] = str(e)
         if e.code:
             result.data["code"] = e.code
+            result.data["next"] = f"deck-builder explain {e.code}"
         return result
     except Exception as e:
         traceback.print_exc()

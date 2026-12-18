@@ -88,7 +88,19 @@ check we run instead ("We confirm each store's row count after the run"), or cut
 - Symbols. No em dashes, curly quotes, ellipsis characters, arrows or emoji in slide text.
 - Emphasis. One bold phrase per field at most; the order of the text does the rest.
 
-`check` warns on the countable ones as `PROSE_TELL`. A clean `check` isn't a clean read.
+`check` warns on the countable ones as `PROSE_TELL`, on topic-only titles on argument slides as `TITLE_LABEL`, and on three or more bullets starting with the same word as `FLOW_REPEAT`. A clean `check` isn't a clean read.
+
+## Natural phrasing: before and after
+
+Read every line out loud as one colleague talking to another. If it sounds like a brochure, a status template or a prompt output, rewrite it whole:
+
+| Stiff or templated | Natural colleague phrasing |
+|---|---|
+| `Q3 Overview` (label title) | `Core-line shipments grew 15% in Q3` (claim title) |
+| `This slide shows our rollout plan.` | `We roll out the north region in October, then the south in November.` |
+| `Leverage automated pipelines to streamline delivery.` | `Automated builds cut our release prep from two hours to ten minutes.` |
+| `- Review warehouse counts` / `- Review carrier invoices` / `- Review store feedback` | `We check warehouse counts each Friday, reconcile carrier invoices on Monday, and log store feedback before the Tuesday stand-up.` |
+| `Significantly reduced onboarding friction.` | `New stores now finish setup in 20 minutes instead of two days.` |
 
 ## The user's own words
 

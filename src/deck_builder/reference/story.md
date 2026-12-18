@@ -66,8 +66,8 @@ much is left.
 
 - Every sub-slide of a part shares one kicker, the part's name, so the section label does the wayfinding.
 - On the returning map slide, `current: n` marks the part: on an `agenda` (or any list) every other item
-  takes the muted color, and on `cards-N` every other card's label loses its color, so the part is the one
-  thing in full color.
+  takes the muted color, on `cards-N` every other card's label loses its color, and on `process-N` every
+  other chevron takes the muted surface color, so the active part is the one thing in full color.
 - Each part ends on its own conclusion, in a takeaway or a `big-number` or `quote` slide, and the closing
   slide states each part as its conclusion.
 - A part that needs more than six sub-slides is two parts.
@@ -93,6 +93,13 @@ Alternate dense and sparse slides: a table or a chart, then a slide with one num
 slides in a row on one layout read as a document (`check` warns as `LAYOUT_RUN`).
 
 ## One idea per slide
+
+Every content slide should scan in four beats, top to bottom, in under five seconds:
+
+1. **Kicker (`kicker:`)** locates where the slide sits in the deck ("Q4 plan").
+2. **Title (`##`)** states the claim or conclusion as a full sentence ("Same-day delivery adds 9% to Q4 revenue").
+3. **Body or visual** proves that single claim in at most four chunks (a chart, a table, 2 to 4 cards, or 3 to 4 short bullets). If a slide has two separate claims or more than four chunks, split it.
+4. **Takeaway (`takeaway:`)** names the decision, implication or next step when the visual alone does not say it.
 
 Animation's working rules apply to slides:
 

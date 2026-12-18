@@ -72,15 +72,17 @@ FORCE = Arg("force", FLAG, "--force", about="replace what's already there (defau
 TOOLS = {t.name: t for t in (
     Tool("check", "Validate a deck against its brand: layouts, fields, budgets, assets. Returns ok and issues; fix "
          "each issue by its code (explain gives the fix). With render: true it also builds, renders and measures, "
-         "and adds output (workspace/out/<deck folder name>.pptx unless the deck's front matter output: says "
-         "otherwise), flagged_slides, render_dir (<output name>.render/ beside it) and contact_sheets: read the "
-         "PNGs of flagged slides only.",
+         "and adds output (workspace/out/<deck folder name>.pptx unless output or front matter output: says "
+         "otherwise), changed_slides, changed_notes, flagged_slides, render_dir (<output name>.render/ beside it) "
+         "and contact_sheets: read the PNGs of flagged and changed slides only.",
          ("check",), (DECK, BRAND, Arg("render", FLAG, "--render", about="also build, render and measure"),
+                      Arg("output", TEXT, "--output", ROOT, about="only with render: true: a .pptx path or folder "
+                          "inside the workspace (default: workspace/out/<deck folder name>.pptx)"),
                       Arg("trim", FLAG, "--trim", about="the text budget issues as one row per field in trim, most "
                           "over first: trim (doesn't fit its box) or fits (over a rough count only)"))),
-    Tool("build", "Build a deck into a .pptx plus its manifest beside it; returns output, manifest and slides. The "
-         "usual loop is check with render: true, which builds too; build is for bulk runs. With "
-         "data, builds one deck per row of a CSV or XLSX file into the output folder (default: "
+    Tool("build", "Build a deck into a .pptx plus its manifest beside it; returns output, manifest, slides, "
+         "changed_slides and changed_notes. The usual loop is check with render: true, which builds too; build is "
+         "for bulk runs. With data, builds one deck per row of a CSV or XLSX file into the output folder (default: "
          "workspace/out/<deck folder name>/). It never replaces a .pptx someone edited by hand (OUTPUT_EDITED): "
          "replacing one is the user's call, so report it.", ("build",), (
              DECK, BRAND,

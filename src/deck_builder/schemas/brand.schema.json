@@ -77,6 +77,7 @@
       "additionalProperties": false,
       "properties": {
         "slide_size": {"enum": ["16:9", "4:3"]},
+        "theme": {"enum": ["light", "dark"], "description": "light (default) or dark: dark sets dark-surface defaults, contrast-safe primary text, readable status colors and dark code blocks"},
         "layout_set": {"enum": ["minimal", "standard", "full", "designed"], "description": "designed: full, plus a section label and subtitle on content slides and the cards, process and bands layouts"},
         "logo_on_master": {"type": "string"},
         "slide_numbers": {"type": "boolean", "description": "a slide number on layouts that show the master (default true)"},

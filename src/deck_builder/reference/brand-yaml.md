@@ -61,6 +61,7 @@ lint:                            # enforced by `check`
 
 generate:                        # read only by `brand init`
   slide_size: "16:9"             # 16:9 | 4:3
+  theme: light                   # light | dark (dark sets dark-surface defaults, contrast-safe primary text, readable status colors and dark code blocks)
   layout_set: standard           # minimal | standard | full | designed
   logo_on_master: primary        # a logo id, or leave out
   slide_numbers: true            # a small number at the bottom left of content slides (default true)

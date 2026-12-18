@@ -112,3 +112,64 @@ def test_init_on_a_file_is_a_clear_error(tmp_path, capsys):
     target.write_text("## A\n")
     assert main(["init", "--dir", str(target), "--json"]) == 2
     assert "init needs a folder" in json.loads(capsys.readouterr().out)["error"]
+
+
+def test_paths_reports_workspace_and_deck_locations(ws, capsys):
+    code, out = cli_json(ws, "paths", capsys=capsys)
+    assert code == 0
+    assert Path(out["workspace"]) == ws
+    assert Path(out["decks"]) == ws / "decks"
+    assert Path(out["out"]) == ws / "out"
+    assert Path(out["scratch"]) == ws / "scratch"
+    assert Path(out["cache"]) == ws / ".cache"
+
+    deck = write_deck(ws, GOOD)
+    code, out = cli_json(ws, "paths", str(deck), capsys=capsys)
+    assert code == 0
+    assert Path(out["deck"]["staging"]["deck"]["path"]) == deck
+    assert out["deck"]["staging"]["deck"]["exists"] is True
+    assert Path(out["deck"]["inputs"]["source"]["path"]) == deck.parent / "source"
+    assert Path(out["deck"]["outputs"]["pptx"]["path"]) == ws / "out" / "decks.pptx"
+    assert out["deck"]["outputs"]["pptx"]["exists"] is False
+
+
+def test_new_scaffolds_deck_folder_and_passes_check(ws, capsys):
+    code, out = cli_json(ws, "new", "q4-plan", "--brand", "stock", "--title", "Q4 Delivery Plan", capsys=capsys)
+    assert code == 0, out
+    deck_dir = ws / "decks" / "q4-plan"
+    assert (deck_dir / "deck.md").is_file()
+    assert (deck_dir / "source").is_dir()
+    assert (deck_dir / "assets").is_dir()
+    assert (deck_dir / "assets" / "screenshots").is_dir()
+    assert "next" in out
+    code, checked = cli_json(ws, "check", str(deck_dir), capsys=capsys)
+    assert code == 0, checked["issues"]
+
+
+def test_new_refuses_overwrite_without_force(ws, capsys):
+    code, _ = cli_json(ws, "new", "q4-plan", "--brand", "stock", capsys=capsys)
+    assert code == 0
+    code, out = cli_json(ws, "new", "q4-plan", "--brand", "stock", capsys=capsys)
+    assert code == 2
+    assert "--force" in out["error"]
+
+
+def test_stage_copies_inputs_and_returns_deck_md_refs(ws, tmp_path, capsys):
+    code, _ = cli_json(ws, "new", "q4-plan", "--brand", "stock", capsys=capsys)
+    assert code == 0
+    note = tmp_path / "brief.md"
+    note.write_text("# Brief\n", encoding="utf-8")
+    shot = tmp_path / "screen.png"
+    shot.write_bytes(b"\x89PNG\r\n\x1a\n")
+    code, out = cli_json(ws, "stage", "q4-plan", str(note), capsys=capsys)
+    assert code == 0, out
+    assert out["staged"][0]["kind"] == "source"
+    assert out["staged"][0]["ref"] == "source/brief.md"
+    assert (ws / "decks" / "q4-plan" / "source" / "brief.md").is_file()
+    assert note.is_file()  # original untouched
+
+    code, out = cli_json(ws, "stage", "q4-plan", str(shot), "--as", "screenshot", capsys=capsys)
+    assert code == 0, out
+    assert out["staged"][0]["kind"] == "screenshot"
+    assert out["staged"][0]["ref"] == "assets/screenshots/screen.png"
+    assert (ws / "decks" / "q4-plan" / "assets" / "screenshots" / "screen.png").is_file()

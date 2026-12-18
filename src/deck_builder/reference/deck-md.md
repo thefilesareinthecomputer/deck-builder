@@ -81,7 +81,10 @@ deck-builder doesn't read has no effect (`UNKNOWN_KEY`); `check` warns about bot
 - `### name` starts the section for field `name`. Any other heading line inside a slide, such as
   `### Two words` or `# Note`, is a PARSE error.
 - A section holds text or one visual, not both. Give a caption its own field.
-- `current: n` under the heading marks item n of the slide's list (an agenda) or card n of a `cards-N`
+- `current: n` under the heading marks item n of the slide's list (an agenda), card n of a `cards-N`
+  layout, or step n of a `process-N` layout, muting the other items, cards, or chevrons.
+- On `cards-N`, `icon1..N` (a `brand:icon/<id>` head icon) and `lead1..N` (a bold lead line above `bodyN`)
+  are optional; unused optional fields reflow automatically so `bodyN` leaves no empty gap.
   slide: everything else is muted, for a map slide that a deck in parts returns to.
 - `build: <field>` makes that field fade in when presenting: a list one item per click, anything else
   (a chart, an image, a text field) as a whole. `build: slots` brings in a cards, process or bands slide

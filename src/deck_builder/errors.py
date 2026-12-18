@@ -163,11 +163,24 @@ CODES: dict[str, tuple[str, str]] = {
     ),
     "PROSE_TELL": (
         "Slide text has a countable writing tell: a dash, curly quote, ellipsis or arrow character, an emoji, an "
-        "inflated word (leverage, seamless, robust), an intensifier standing in for a number (significantly, "
-        "dramatically), a filler transition (moreover, that said), a teaser (here's the catch), or a third "
-        "\"X, not Y\" contrast in the deck. Speaker notes, code and quoted words are left alone.",
-        "Use the plain word or the number, cut the filler, state the point instead of teasing it, and type the "
-        "plain character. `docs voice` has the writing rules.",
+        "inflated word (leverage, seamless, robust, delve, streamline), an intensifier standing in for a number "
+        "(significantly, dramatically), a filler transition (moreover, that said), a teaser (here's the catch), "
+        "meta-commentary (this slide shows), or a third \"X, not Y\" contrast in the deck. Speaker notes, code "
+        "and quoted words are left alone.",
+        "Use the plain word or the number, cut the filler, state the point instead of narrating or teasing it, "
+        "and type the plain character. `docs voice` has the writing rules.",
+    ),
+    "TITLE_LABEL": (
+        "An argument slide's title reads as a short topic label (such as 'Q3 Overview' or 'Project Status') "
+        "instead of stating the slide's conclusion.",
+        "Rewrite the title as a full sentence with a subject and verb that states the takeaway, so reading the "
+        "titles in order tells the whole argument (`docs voice` and `docs story`).",
+    ),
+    "FLOW_REPEAT": (
+        "Three or more bullets in one field open with the exact same word, making the list read like a mechanical "
+        "template.",
+        "Vary the openings with natural full sentences or group the shared action into the slide's title or lead "
+        "(`docs voice`).",
     ),
     "FILLER_TEXT": (
         "A field or bullet holds a stand-in instead of content: a pointer to the notes (\"Full text is in the "

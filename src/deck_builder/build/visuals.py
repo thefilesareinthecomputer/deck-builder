@@ -180,9 +180,14 @@ def fill_chart(slide: Any, ph: Any, spec: Chart, brand: Brand) -> Any:
         plot.data_labels.number_format = spec.number_format
         plot.data_labels.number_format_is_linked = False
         ink = str(text_color or RGBColor(0, 0, 0))
+        bg_hex = str(_rgb(brand, "background") or RGBColor(255, 255, 255))
+        from deck_builder.brand.kit import luminance
+        dark_choice = bg_hex if luminance(bg_hex) < 0.18 else (ink if luminance(ink) < 0.18 else "111111")
 
-        def readable(fill: Any) -> RGBColor:  # white or ink, whichever reads on this fill
-            return RGBColor.from_string("FFFFFF" if contrast(str(fill), "FFFFFF") >= contrast(str(fill), ink) else ink)
+        def readable(fill: Any) -> RGBColor:  # white or dark, whichever reads best on this fill
+            return RGBColor.from_string(
+                "FFFFFF" if contrast(str(fill), "FFFFFF") >= contrast(str(fill), dark_choice) else dark_choice
+            )
 
         if stacked and colors:  # labels sit on the bars
             for i, s in enumerate(plot.series):
@@ -491,12 +496,50 @@ def fill_code(slide: Any, ph: Any, code: Code, brand: Brand, code_font: str) -> 
 
 
 def mark_current(slide: Any, phs: dict[int, Any], fields: dict[str, Any], keep: int, brand: Brand,
-                 cards: bool) -> None:
+                 cards: bool, process: bool = False) -> None:
     """`current: n`, the "you are here" of a returning map slide. On cards, every other card's label band takes
-    the card's own surface color with ink text, so card n is the only one in the primary ramp. On a list,
-    every other item, its bullet or number included, takes the muted furniture color, which `brand init` keeps
-    at 4.5:1 on the background. The slide's name records n, so `import` reads it back."""
+    the card's own surface color with ink text, so card n is the only one in the primary ramp. On process slides,
+    every other chevron is overlaid with the surface color and its text muted. On a list, every other item takes
+    the muted furniture color, which `brand init` keeps at 4.5:1 on the background. The slide's name records n,
+    so `import` reads it back."""
     slide._element.cSld.set("name", f"current {keep}")
+    if process:
+        muted = _rgb(brand, (brand.tokens.get("furniture") or {}).get("color"))
+        chevrons = [
+            sp for sp in slide.slide_layout._element.findall(f".//{qn('p:spTree')}/{qn('p:sp')}")
+            if (geom := sp.find(f".//{qn('a:prstGeom')}")) is not None
+            and geom.get("prst") in ("homePlate", "chevron")
+        ]
+        for i, sp in enumerate(chevrons, start=1):
+            if i == keep:
+                continue
+            off = sp.find(f".//{qn('a:xfrm')}/{qn('a:off')}")
+            ext = sp.find(f".//{qn('a:xfrm')}/{qn('a:ext')}")
+            geom = sp.find(f".//{qn('a:prstGeom')}")
+            if off is None or ext is None or geom is None:
+                continue
+            kind = MSO_SHAPE.PENTAGON if geom.get("prst") == "homePlate" else MSO_SHAPE.CHEVRON
+            overlay = slide.shapes.add_shape(kind, Emu(int(off.get("x"))), Emu(int(off.get("y"))),
+                                             Emu(int(ext.get("cx"))), Emu(int(ext.get("cy"))))
+            overlay.name = f"Process muted {i}"
+            style = overlay._element.find(qn("p:style"))
+            if style is not None:
+                overlay._element.remove(style)
+            overlay.fill.solid()
+            overlay.fill.fore_color.theme_color = MSO_THEME_COLOR.BACKGROUND_2
+            overlay.line.fill.background()
+            step_ph = phs.get((fields.get(f"step{i}") or {}).get("idx", -1))
+            if step_ph is not None:
+                step_ph._element.addprevious(overlay._element)
+                for p in step_ph.text_frame.paragraphs:
+                    for run in p.runs:
+                        run.font.color.theme_color = MSO_THEME_COLOR.TEXT_1
+            text_ph = phs.get((fields.get(f"text{i}") or {}).get("idx", -1))
+            if text_ph is not None and muted is not None:
+                for p in text_ph.text_frame.paragraphs:
+                    for run in p.runs:
+                        run.font.color.rgb = muted
+        return
     if cards:
         for name, fs in fields.items():
             m = re.match(r"label(\d+)$", name)

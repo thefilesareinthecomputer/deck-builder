@@ -1,12 +1,14 @@
 """PPTX -> PDF through PowerPoint for Mac (exact) or LibreOffice (close). Same output either way."""
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -68,29 +70,77 @@ def lo_env(tmp: str) -> dict[str, str]:
     return env
 
 
-def libreoffice(pptx: Path, pdf: Path) -> None:
+def _acquire_profile_lock(profile_dir: Path) -> Path | None:
+    """Try to claim the cached LibreOffice profile lock; returns the lock path or None if busy."""
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    lock = profile_dir / ".lock"
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        try:
+            age = time.time() - lock.stat().st_mtime
+        except OSError:
+            return None
+        if age < LO_TIMEOUT * 2:
+            return None
+        lock.unlink(missing_ok=True)
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            return None
+    os.close(fd)
+    return lock
+
+
+_ACTIVE_PROFILE_DIR: Path | None = None
+
+
+@contextlib.contextmanager
+def use_profile_dir(path: Path | None) -> Iterator[None]:
+    """Scope a cached LibreOffice profile folder to the enclosed render call."""
+    global _ACTIVE_PROFILE_DIR
+    prev = _ACTIVE_PROFILE_DIR
+    _ACTIVE_PROFILE_DIR = path
+    try:
+        yield
+    finally:
+        _ACTIVE_PROFILE_DIR = prev
+
+
+def libreoffice(pptx: Path, pdf: Path, profile_dir: Path | None = None) -> None:
     exe = tools.soffice()
     if exe is None:
         raise EnvError("LibreOffice not found")
-    with tempfile.TemporaryDirectory() as tmp:
-        profile = Path(tmp, "profile").as_uri()  # throwaway profile: never touches the user's LibreOffice
-        cmd = [exe, f"-env:UserInstallation={profile}", "--headless", "--norestore", "--convert-to", "pdf",
-               "--outdir", tmp, str(pptx.resolve())]  # absolute, so a name can't read as an option
-        try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=LO_TIMEOUT, env=lo_env(tmp))
-        except subprocess.TimeoutExpired as e:
-            raise EnvError(f"LibreOffice took longer than {LO_TIMEOUT}s; nothing was rendered") from e
-        out = Path(tmp, pptx.stem + ".pdf")
-        if not out.is_file():
-            said = proc.stderr.strip() or proc.stdout.strip()
-            if said:
-                raise EnvError(f"LibreOffice didn't produce a PDF (exit code {proc.returncode}): {said}")
-            # An agent's command sandbox (macOS Seatbelt) stops LibreOffice before it can say anything.
-            raise EnvError(f"LibreOffice didn't produce a PDF: exit code {proc.returncode} with no output. "
-                           "If this runs inside an agent's command sandbox, LibreOffice can't start there: "
-                           "build and check without --render, then run `deck-builder render <pptx>` outside "
-                           "the sandbox")
-        shutil.copyfile(out, pdf)
+    target_profile = profile_dir if profile_dir is not None else _ACTIVE_PROFILE_DIR
+    lock = _acquire_profile_lock(target_profile) if target_profile is not None else None
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            if lock is not None and target_profile is not None:
+                user_dir = target_profile / "user"
+                user_dir.mkdir(parents=True, exist_ok=True)
+                profile = user_dir.resolve().as_uri()
+            else:
+                profile = Path(tmp, "profile").as_uri()  # throwaway profile: never touches the user's LibreOffice
+            cmd = [exe, f"-env:UserInstallation={profile}", "--headless", "--norestore", "--convert-to", "pdf",
+                   "--outdir", tmp, str(pptx.resolve())]  # absolute, so a name can't read as an option
+            try:
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=LO_TIMEOUT, env=lo_env(tmp))
+            except subprocess.TimeoutExpired as e:
+                raise EnvError(f"LibreOffice took longer than {LO_TIMEOUT}s; nothing was rendered") from e
+            out = Path(tmp, pptx.stem + ".pdf")
+            if not out.is_file():
+                said = proc.stderr.strip() or proc.stdout.strip()
+                if said:
+                    raise EnvError(f"LibreOffice didn't produce a PDF (exit code {proc.returncode}): {said}")
+                # An agent's command sandbox (macOS Seatbelt) stops LibreOffice before it can say anything.
+                raise EnvError(f"LibreOffice didn't produce a PDF: exit code {proc.returncode} with no output. "
+                               "If this runs inside an agent's command sandbox, LibreOffice can't start there: "
+                               "build and check without --render, then run `deck-builder render <pptx>` outside "
+                               "the sandbox")
+            shutil.copyfile(out, pdf)
+    finally:
+        if lock is not None:
+            lock.unlink(missing_ok=True)
 
 
 def _running() -> bool:
@@ -137,5 +187,8 @@ def powerpoint(pptx: Path, pdf: Path) -> None:
         lock.unlink(missing_ok=True)
 
 
-def to_pdf(backend: str, pptx: Path, pdf: Path) -> None:
-    (powerpoint if backend == "powerpoint" else libreoffice)(pptx, pdf)
+def to_pdf(backend: str, pptx: Path, pdf: Path, profile_dir: Path | None = None) -> None:
+    if backend == "powerpoint":
+        powerpoint(pptx, pdf)
+    else:
+        libreoffice(pptx, pdf, profile_dir=profile_dir)

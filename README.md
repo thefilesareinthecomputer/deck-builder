@@ -84,14 +84,17 @@ Claude Code's agents usually run these commands for you, but every one works by 
 | Command | What it does |
 |---|---|
 | `deck-builder init --dir <folder>` | Creates a workspace: config, the `neutral` brand and the example decks |
+| `deck-builder paths [deck]` | Prints resolved workspace and per-deck input, staging and output paths |
+| `deck-builder new <name> [--brand <slug>]` | Scaffolds a clean deck folder (`source/`, `assets/`, `assets/screenshots/`, starter `deck.md`) |
+| `deck-builder stage <deck> <files...>` | Copies user files or images into `source/`, `assets/` or `assets/screenshots/` and prints `deck.md` refs |
 | `deck-builder doctor` | Checks what's installed, such as LibreOffice and poppler for rendering |
-| `deck-builder check <deck> --render` | Checks a deck, then builds, renders and measures it. Without `--render`, only checks |
-| `deck-builder build <deck>` | Builds the `.pptx` into `workspace/out/` |
+| `deck-builder check <deck> --render [-o <path>]` | Checks a deck, then builds, renders and measures it, reporting changed and flagged slides |
+| `deck-builder build <deck>` | Builds the `.pptx` into `workspace/out/` (or `-o <path>`) and reports changed slides |
 | `deck-builder render <file.pptx>` | Renders any `.pptx` to slide images and a contact sheet |
 | `deck-builder convert <in> <out>` | Converts a deck between `.md`, `.xlsx` and `.csv` without losing anything |
 | `deck-builder import <file.pptx> <folder> --brand <slug>` | Turns an existing deck back into `deck.md` on one of your brands |
 | `deck-builder brand list` | Lists the brands by slug, the short name a deck's `brand:` line uses |
-| `deck-builder brand show <slug>` | Shows a brand's layouts, its fields and each field's budget: the most text that fits its box |
+| `deck-builder brand show <slug> [--compact]` | Shows a brand's layouts, its fields and each field's budget (`--compact` prints one line per layout) |
 | `deck-builder brand init <slug> --from brand.yaml` | Makes a brand kit from your colors, fonts and logo |
 | `deck-builder brand adopt <slug> --template <file.potx>` | Makes a brand kit from your team's existing template |
 | `deck-builder docs` | Lists the reference topics; `deck-builder docs deck-md` prints the deck format |

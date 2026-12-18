@@ -125,10 +125,9 @@ db explain <CODE>                   # cause and fix for any issue code
    for goes to a new file (front matter `output: ../../out/<deck>-v2.pptx`, which lands in
    `workspace/out/`); `--force` (on `build` or `check --render`) is their call.
    If a budget looks wrong, say so; the user changes the brand kit.
-4. **Look at flagged slides only.** `check --render --json` returns `flagged_slides` (each with its
-   `slide` number and `codes`), `contact_sheets`, and `slide_png` (the `slide-NN.png` pattern in
-   `render_dir`). Open the PNGs for flagged slides and the contact sheets; a slide image costs
-   about 1,200 tokens, so don't open every slide.
+4. **Look at flagged and changed slides only.** `check --render --json` returns `changed_slides`,
+   `changed_notes`, `flagged_slides`, `contact_sheets`, and `slide_png` (`slide-NN.png` in
+   `render_dir`). Open only flagged and changed slide PNGs plus the contact sheets.
 5. **Run `check` at most twice.** Fix what the first run reports; the second run is the last, so fix
    nothing after it and report what's still off.
 
@@ -145,14 +144,13 @@ and the flagged slides yourself; no validator.
    rendered the deck, so add `--render` only when the deck changed after that render. When the deck
    has images, also run `db assets --images <deck>` in the same turn and show the user its list: each
    image shown, cropped, notes only, missing or unused. Leave the slide images to the validator.
-2. Read the builder's report, when a subagent built it; it has the paths, the slide count and the
+2. Read the builder's report, when a subagent built it; it has the paths, the slide count, `changed_slides` and the
    `render_dir`.
 3. Hand the deck to the `deck-validator-agent`: the deck's path, the brand slug, the source material
    paths, the `render_dir` (from the builder's report or your last render), the warnings and image list from step 1, and the approved
    storyline (the `storyboard.md` path when there is one). When the validator passed this deck
-   earlier in this conversation and the request changed a few slides without adding, removing or
-   reordering any or changing the front matter, also name those slides, so it reads only their
-   renders; otherwise name none. It reads the rendered slides against
+   earlier in this conversation, pass `changed_slides` from `check --render --json` so it reads only those
+   renders; on a first review pass none. It reads the rendered slides against
    `docs design` and `docs voice`, writes nothing, and returns `VERDICT: PASS` or `SEND BACK` with `severity | slide |
    field | finding | old | new` lines.
 4. On PASS, list its minor findings in your report for the user to pick from; don't apply them
@@ -161,9 +159,7 @@ and the flagged slides yourself; no validator.
    make those Edits and run `db check <deck> --render --json` in one turn, without reading the deck.
    Give every other blocker and major finding (new wording, a layout change, a split) to the same
    `deck-builder-agent` (continue it with SendMessage, so it keeps what it has read). Then run
-   step 1 again (the `check --render` after the last edit counts as that run) and validate once more by continuing the same validator with SendMessage, naming the slides that
-   changed so it reads only those again. When slides were added, removed or reordered (the builder's
-   report lists them), name none, since the slide numbers moved. That's the one send-back; report whatever is still open to
+   step 1 again (the `check --render` after the last edit counts as that run) and validate once more by continuing the same validator with SendMessage, passing `changed_slides` from that `check --render` so it reads only those again. That's the one send-back; report whatever is still open to
    the user instead of sending it back again. Pass its engine or brand findings to the user, since
    they aren't content fixes.
 

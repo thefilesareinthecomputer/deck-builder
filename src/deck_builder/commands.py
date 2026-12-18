@@ -24,7 +24,7 @@ from deck_builder.brand import generate, kit, registry, schema
 from deck_builder.brand import inspect as brand_inspect
 from deck_builder.brand.registry import Brand
 from deck_builder.build.deck import build as build_deck
-from deck_builder.build.deck import furniture_settings, manifest_path
+from deck_builder.build.deck import diff_manifests, furniture_settings, manifest_path, read_manifest
 from deck_builder.errors import CODES, EnvError, Issue, Result
 from deck_builder.model import Deck
 from deck_builder.parse import markdown as markdown_parser
@@ -134,11 +134,11 @@ def schema_cmd(args: argparse.Namespace) -> Result:
 
 
 # What each brand action reads, so an input it would ignore is refused rather than dropped without a word.
-BRAND_INPUTS = {"list": (), "show": ("slug",), "check": ("slug",), "init": ("slug", "from_", "out", "force"),
+BRAND_INPUTS = {"list": (), "show": ("slug", "compact"), "check": ("slug",), "init": ("slug", "from_", "out", "force"),
                 "adopt": ("slug", "template", "out", "force"), "add-asset": ("slug", "file", "as_", "force"),
                 "copy": ("slug", "file")}
 BRAND_INPUT_NAMES = {"slug": "the slug", "file": "the second argument", "from_": "--from", "template": "--template",
-                     "as_": "--as", "out": "--out", "force": "--force"}
+                     "as_": "--as", "out": "--out", "force": "--force", "compact": "--compact"}
 
 
 def _refuse_unused_brand_inputs(args: argparse.Namespace) -> None:
@@ -180,7 +180,7 @@ def brand_cmd(args: argparse.Namespace) -> Result:
                 return r
             d = kit.show(b)
             r.data.update(d)
-            r.summary = kit.show_text(d)
+            r.summary = kit.show_compact_text(d) if getattr(args, "compact", False) else kit.show_text(d)
             return r
         for i in kit.check_kit(b):
             r.add(i)
@@ -582,8 +582,9 @@ def _render_into(r: Result, pptx: Path, cfg: cfgmod.Config, backend_req: str | N
             with contextlib.suppress(EnvError):
                 brand = registry.get(cfg, slug)
     backend = qa_backends.choose(backend_req or cfg.render.backend)
-    out = qa_render.render(pptx, backend, cfg.render.dpi if dpi is None else dpi, cfg.render.contact_batch, pages,
-                           brand)
+    with qa_backends.use_profile_dir(_lo_profile_dir(cfg)):
+        out = qa_render.render(pptx, backend, cfg.render.dpi if dpi is None else dpi, cfg.render.contact_batch,
+                               pages, brand)
     for i in out.issues:
         r.add(i)
     r.data.update({
@@ -873,12 +874,14 @@ def check(args: argparse.Namespace) -> Result:
     path = pipeline.deck_path(Path(args.deck))
     r = Result(command="check", data={"input": str(path)})
     if not args.render:
-        for flag, given in (("--force", args.force), ("--backend", args.backend)):
+        for flag, given in (("--force", args.force), ("--backend", args.backend), ("--output", args.output)):
             if given:
                 raise EnvError(f"{flag} applies only with --render; add --render or drop {flag}")
         deck, brand = _validated(path, cfg, r, args.brand)
         if deck is not None and brand is not None:
             r.data.update(_furniture(deck, brand))
+        r.data["next"] = (f"deck-builder check {path} --render" if r.ok
+                          else _next_fix(r))
         r.summary = (f"{'ok' if r.ok else 'failed'} check {path.name}: {_count(r.data['slides'], 'slide')}, {_tally(r)}"
                      f"{_numbers_said(r)}")
     else:
@@ -888,24 +891,45 @@ def check(args: argparse.Namespace) -> Result:
     return r
 
 
+def _next_fix(r: Result) -> str:
+    codes = sorted({i.code for i in r.issues if i.severity == "error"})
+    return f"deck-builder explain {codes[0]}" if codes else "fix the reported issues and re-run check"
+
+
+def _resolve_output_flag(raw: str | None, path: Path, cfg: cfgmod.Config) -> Path | None:
+    if not raw:
+        return None
+    out = Path(raw)
+    if out.is_dir() or raw.endswith(("/", os.sep)):
+        return out / default_output(path, None, cfg).name
+    if out.suffix.lower() != ".pptx":
+        raise EnvError(f"-o takes a .pptx path or an existing folder, not {raw!r}")
+    return out
+
+
 def _check_render(r: Result, path: Path, cfg: cfgmod.Config, args: argparse.Namespace) -> None:
     """check --render: build, render and measure, reporting into r."""
     qa_backends.choose(args.backend or cfg.render.backend)  # no renderer: say so before building anything
-    done = _build_one(path, cfg, args, None, None, r)
+    out = _resolve_output_flag(getattr(args, "output", None), path, cfg)
+    done = _build_one(path, cfg, args, out, None, r)
     if done:
         r.data.update(done)
-        # a slide's issues send its image to be looked at (ASSET_LOW_RES, IMAGE_NO_SLOT), except a character count
-        # over budget whose lines fit (BUDGET_CHARS as a warning): the render measures the text itself
+        # a slide's visual/layout issues send its image to be looked at (ASSET_LOW_RES, IMAGE_NO_SLOT), except
+        # text-only warnings (BUDGET_CHARS warning, TITLE_LABEL, FLOW_REPEAT) that need no PNG read
         build_flags = [i for i in r.issues if i.slide is not None
-                       and not (i.code == "BUDGET_CHARS" and i.severity == "warning")]
+                       and not (i.code in ("BUDGET_CHARS", "TITLE_LABEL", "FLOW_REPEAT") and i.severity == "warning")]
         _render_into(r, Path(done["output"]), cfg, args.backend, None)
         _merge_flagged_slides(r, build_flags)
         flagged = ", ".join(str(f["slide"]) for f in r.data.get("flagged_slides", [])) or "none"
         hidden = ", ".join(str(n) for n in r.data.get("hidden_slides", [])) or "none"
+        changed = ", ".join(str(n) for n in r.data.get("changed_slides", [])) or "none"
+        r.data["next"] = (f"inspect flagged slides ({flagged}) in {r.data['render_dir']}"
+                          if flagged != "none" else f"inspect contact sheets in {r.data['render_dir']}")
         r.summary = (f"{'ok' if r.ok else 'failed'} check --render {path.name}: {_count(r.data['slides'], 'slide')}, "
-                     f"flagged {flagged}, hidden {hidden}, {_tally(r)}{_numbers_said(r)}; "
+                     f"changed {changed}, flagged {flagged}, hidden {hidden}, {_tally(r)}{_numbers_said(r)}; "
                      f"images in {r.data['render_dir']}")
     else:
+        r.data["next"] = _next_fix(r)
         r.summary = f"failed check --render {path.name}: nothing was built or rendered, {_tally(r)}"
 
 
@@ -996,17 +1020,24 @@ def _cache_dir(cfg: cfgmod.Config) -> Path:
     return cfg.workspace / ".cache" / "assets" if cfg.found else Path(tempfile.gettempdir()) / "deck-builder-cache"
 
 
+def _lo_profile_dir(cfg: cfgmod.Config) -> Path:
+    return cfg.workspace / ".cache" / "lo-profile" if cfg.found else Path(tempfile.gettempdir()) / "deck-builder-lo"
+
+
 def _build_one(path: Path, cfg: cfgmod.Config, args: argparse.Namespace, out: Path | None,
                row: dict[str, str] | None, r: Result) -> dict[str, Any] | None:
     deck, brand = _validated(path, cfg, r, args.brand, row)
     if deck is None or brand is None:
         return None
     out_path = out or default_output(path, deck, cfg)
+    prev_manifest = read_manifest(manifest_path(out_path))
     manifest, issues = build_deck(deck, brand, path, out_path, _cache_dir(cfg), r.data["content_sha256"],
                                   force=getattr(args, "force", False))
     for i in issues:
         r.add(i)
+    changed_slides, changed_notes = diff_manifests(prev_manifest, manifest)
     return {"output": str(out_path), "manifest": str(manifest_path(out_path)), "slides": len(manifest["slides"]),
+            "changed_slides": changed_slides, "changed_notes": changed_notes,
             **_furniture(deck, brand)}
 
 
@@ -1016,17 +1047,16 @@ def build(args: argparse.Namespace) -> Result:
     path = pipeline.deck_path(Path(args.deck))
     r = Result(command="build", data={"input": str(path)})
     if not args.data:
-        out = Path(args.output) if args.output else None
-        if out is not None and (out.is_dir() or args.output.endswith(("/", os.sep))):
-            out = out / default_output(path, None, cfg).name  # -o a folder: the default name inside it
-        elif out is not None and out.suffix.lower() != ".pptx":
-            raise EnvError(f"-o takes a .pptx path or an existing folder, not {args.output!r}")
+        out = _resolve_output_flag(args.output, path, cfg)
         done = _build_one(path, cfg, args, out, None, r)
         if done:
             r.data.update(done)
+            changed = ", ".join(str(n) for n in done["changed_slides"]) or "none"
+            r.data["next"] = f"deck-builder render {done['output']}"
             r.summary = (f"{'ok' if r.ok else 'failed'} build {done['output']}: {_count(done['slides'], 'slide')}, "
-                         f"{_tally(r)}{_numbers_said(r)}")
+                         f"changed {changed}, {_tally(r)}{_numbers_said(r)}")
         else:
+            r.data["next"] = _next_fix(r)
             r.summary = f"failed build {path.name}: {_tally(r)}"
         return r
 
@@ -1058,4 +1088,189 @@ def build(args: argparse.Namespace) -> Result:
             built.append(done)
     r.data["outputs"] = built
     r.summary = f"{'ok' if r.ok else 'failed'} build {len(built)} of {len(rows)} decks into {out_dir}, {_tally(r)}"
+    return r
+
+
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+DECK_SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
+
+
+def _entry(p: Path) -> dict[str, Any]:
+    return {"path": str(p), "exists": p.exists()}
+
+
+def _resolve_deck_target(raw: str, cfg: cfgmod.Config) -> tuple[Path, Path]:
+    """Resolve a deck slug, folder, or file into (deck_dir, deck_file)."""
+    cand = Path(raw)
+    if not cand.exists() and not cand.is_absolute() and os.sep not in raw and "/" not in raw:
+        slug_dir = cfg.workspace / "decks" / raw
+        if slug_dir.exists() or cfg.found:
+            cand = slug_dir
+    if cand.is_file():
+        return cand.parent, cand
+    if cand.is_dir():
+        found = [cand / name for name in pipeline.DECK_FILES if (cand / name).is_file()]
+        return cand, found[0] if len(found) == 1 else cand / "deck.md"
+    if cand.suffix.lower() in pipeline.FORMATS:
+        return cand.parent, cand
+    return cand, cand / "deck.md"
+
+
+def paths_cmd(args: argparse.Namespace) -> Result:
+    """Print the resolved workspace and optional per-deck input, staging, and output paths."""
+    cfg = _cfg(args)
+    data: dict[str, Any] = {
+        "config": str(cfg.path) if cfg.path else None,
+        "root": str(cfg.root),
+        "workspace": str(cfg.workspace),
+        "brands": [str(p) for p in cfg.brand_paths],
+        "decks": str(cfg.workspace / "decks"),
+        "out": str(cfg.workspace / "out"),
+        "scratch": str(cfg.workspace / "scratch"),
+        "cache": str(cfg.workspace / ".cache"),
+        "default_brand": cfg.default_brand,
+    }
+    lines = [
+        f"config:    {data['config'] or '(none - run deck-builder init)'}",
+        f"workspace: {data['workspace']}",
+        f"brands:    {', '.join(data['brands'])}",
+        f"decks:     {data['decks']}",
+        f"out:       {data['out']}",
+        f"scratch:   {data['scratch']}",
+        f"cache:     {data['cache']}",
+    ]
+    if args.deck:
+        deck_dir, deck_file = _resolve_deck_target(args.deck, cfg)
+        loaded_deck: Deck | None = None
+        if deck_file.is_file():
+            with contextlib.suppress(EnvError):
+                loaded_deck = pipeline.load_deck(deck_file).deck
+        out_pptx = default_output(deck_file, loaded_deck, cfg)
+        mpath = manifest_path(out_pptx)
+        rdir = out_pptx.with_name(out_pptx.stem + ".render")
+        deck_name = deck_dir.name if deck_file.stem == "deck" else deck_file.stem
+        deck_info: dict[str, Any] = {
+            "name": deck_name,
+            "dir": str(deck_dir),
+            "inputs": {"source": _entry(deck_dir / "source")},
+            "staging": {
+                "deck": _entry(deck_file),
+                "assets": _entry(deck_dir / "assets"),
+                "screenshots": _entry(deck_dir / "assets" / "screenshots"),
+                "notes": _entry(deck_dir / "notes.md"),
+                "scratch": _entry(cfg.workspace / "scratch" / deck_name),
+            },
+            "outputs": {
+                "pptx": _entry(out_pptx),
+                "manifest": _entry(mpath),
+                "render": _entry(rdir),
+            },
+        }
+        data["deck"] = deck_info
+
+        def tag(e: dict[str, Any]) -> str:
+            return f"{e['path']} [{'exists' if e['exists'] else 'missing'}]"
+
+        lines.extend([
+            "",
+            f"deck ({deck_name}):",
+            f"  input  source:      {tag(deck_info['inputs']['source'])}",
+            f"  stage  deck:        {tag(deck_info['staging']['deck'])}",
+            f"  stage  assets:      {tag(deck_info['staging']['assets'])}",
+            f"  stage  screenshots: {tag(deck_info['staging']['screenshots'])}",
+            f"  stage  notes:       {tag(deck_info['staging']['notes'])}",
+            f"  stage  scratch:     {tag(deck_info['staging']['scratch'])}",
+            f"  output pptx:        {tag(deck_info['outputs']['pptx'])}",
+            f"  output manifest:    {tag(deck_info['outputs']['manifest'])}",
+            f"  output render:      {tag(deck_info['outputs']['render'])}",
+        ])
+    r = Result(command="paths", data=data)
+    r.summary = "\n".join(lines)
+    return r
+
+
+def new_cmd(args: argparse.Namespace) -> Result:
+    """Scaffold a clean deck folder with source/, assets/, assets/screenshots/ and a valid starter deck.md."""
+    cfg = _cfg(args)
+    name = args.name
+    if not DECK_SLUG.fullmatch(name):
+        raise EnvError("a deck name is lowercase letters, digits and hyphens, e.g. `q4-plan`")
+    slug = args.brand or cfg.default_brand or "neutral"
+    brand = registry.get(cfg, slug)
+    if not brand.valid:
+        raise EnvError(f"brand {brand.slug!r} is invalid; run `deck-builder brand check {brand.slug}`")
+    target = confine.guard(Path(args.dir) if args.dir else cfg.workspace / "decks" / name, "the new deck folder")
+    deck_md = confine.guard(target / "deck.md", "the new deck file")
+    if deck_md.exists() and not args.force:
+        raise EnvError(f"{deck_md} already exists; pass --force to replace it")
+    for d in (target, target / "source", target / "assets", target / "assets" / "screenshots"):
+        d.mkdir(parents=True, exist_ok=True)
+    title = args.title or name.replace("-", " ").replace("_", " ").title()
+    layouts = brand.layout_names()
+    title_layout = "title" if "title" in layouts else layouts[0]
+    body_layout = "content" if "content" in layouts else layouts[0]
+    starter = (
+        f"---\n"
+        f"brand: {brand.slug}\n"
+        f"title: {title}\n"
+        f"---\n\n"
+        f"## {title}\n"
+        f"layout: {title_layout}\n"
+        f"subtitle: Replace this subtitle with the main takeaway\n\n"
+        f"## State the first point as a full sentence\n"
+        f"layout: {body_layout}\n\n"
+        f"- Replace this line with a concrete point for the audience\n"
+        f"- Put supporting evidence and sources in the speaker notes\n\n"
+        f"Notes:\n"
+        f"Add the presenter's talking points and a Source: line here.\n"
+    )
+    deck_md.write_text(starter, encoding="utf-8")
+    out_pptx = default_output(deck_md, None, cfg)
+    nxt = f"deck-builder check {target} --render"
+    r = Result(command="new", data={
+        "name": name,
+        "brand": brand.slug,
+        "dir": str(target),
+        "deck": str(deck_md),
+        "source": str(target / "source"),
+        "assets": str(target / "assets"),
+        "screenshots": str(target / "assets" / "screenshots"),
+        "output": str(out_pptx),
+        "next": nxt,
+    })
+    r.summary = (f"ok new {name} at {target} (brand {brand.slug}); "
+                 f"stage inputs in source/ or assets/, then run `{nxt}`")
+    return r
+
+
+def stage_cmd(args: argparse.Namespace) -> Result:
+    """Copy user input files into a deck's source/, assets/, or assets/screenshots/ folder."""
+    cfg = _cfg(args)
+    deck_dir, _ = _resolve_deck_target(args.deck, cfg)
+    confine.guard(deck_dir, "the deck folder")
+    if not deck_dir.is_dir():
+        raise EnvError(f"deck folder not found: {deck_dir}; create it first with `deck-builder new <name>`")
+    staged: list[dict[str, str]] = []
+    for raw in args.files:
+        src = Path(raw)
+        if not src.is_file():
+            raise EnvError(f"input file not found: {src}")
+        kind = args.as_ or ("asset" if src.suffix.lower() in IMAGE_EXTS else "source")
+        sub = {"source": Path("source"), "asset": Path("assets"),
+               "screenshot": Path("assets") / "screenshots"}[kind]
+        dest_dir = confine.guard(deck_dir / sub, f"the deck's {kind} folder")
+        dest = confine.guard(dest_dir / src.name, f"staged {kind} {src.name}")
+        if dest.exists() and not args.force:
+            raise EnvError(f"{dest} already exists; pass --force to replace it")
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dest)
+        ref = (sub / src.name).as_posix()
+        staged.append({"source": str(src), "dest": str(dest), "kind": kind, "ref": ref})
+    r = Result(command="stage", data={
+        "deck_dir": str(deck_dir),
+        "staged": staged,
+        "next": f"reference in {deck_dir / 'deck.md'} and run `deck-builder check {deck_dir} --render`",
+    })
+    lines = [f"staged {s['kind']:<10} {s['ref']} <- {s['source']}" for s in staged]
+    r.summary = "\n".join(lines)
     return r

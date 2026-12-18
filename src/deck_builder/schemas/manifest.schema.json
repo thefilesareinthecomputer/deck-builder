@@ -26,6 +26,8 @@
           "template_layout": {"type": "string"},
           "title": {"type": "string"},
           "notes_chars": {"type": "integer"},
+          "content_sha256": {"type": "string"},
+          "notes_sha256": {"type": "string"},
           "fields": {
             "type": "object",
             "additionalProperties": {

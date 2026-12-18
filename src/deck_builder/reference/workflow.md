@@ -57,21 +57,23 @@ agent or the user creates the other folders when they're first needed (`workspac
 `deck-builder.toml`. For history, keep the workspace in its own git repo rather than dated copies
 beside `deck.md`.
 
+**Inspecting and controlling paths from the CLI:**
+
+- `deck-builder paths [deck]` prints every resolved workspace path (and, for a deck, its `source/`, `deck.md`, `assets/`, `assets/screenshots/`, `notes.md`, `.pptx`, `.manifest.json`, and `.render/` paths with `[exists]`/`[missing]`).
+- `deck-builder new <name> [--brand <slug>] [--dir <folder>] [--title <title>]` scaffolds a clean deck folder (`source/`, `assets/`, `assets/screenshots/`, and a valid starter `deck.md`).
+- `deck-builder stage <deck> <files...> [--as source|asset|screenshot]` copies user inputs into the deck folder without touching the originals and prints the exact relative reference to use in `deck.md`.
+- `deck-builder check <deck> --render -o <path>` directs the `.pptx`, `.manifest.json`, and `.render/` to `<path>` in one step.
+
 ## The steps
 
-1. Pick a brand: `deck-builder brand list`, then `deck-builder brand show <slug>` for its layouts,
+1. Pick a brand: `deck-builder brand list`, then `deck-builder brand show <slug>` (or `--compact` for a dense one-line-per-layout cheat sheet) for its layouts,
    fields and budgets. Only those layouts exist.
-2. Write `workspace/decks/<deck>/deck.md` (`deck-builder docs deck-md`) or a workbook
-   (`deck-builder docs workbook`). Set `brand: <slug>` in front matter.
-3. Validate: `deck-builder check workspace/decks/<deck>`. Fix every issue by editing content: move text
+2. Scaffold and stage: `deck-builder new <deck> --brand <slug>`, then `deck-builder stage <deck> <files...>` for any user docs, photos or screenshots, or edit `workspace/decks/<deck>/deck.md` directly (`deck-builder docs deck-md`).
+3. Validate, build and render in one step: `deck-builder check workspace/decks/<deck> --render` (add `-o <path>` to control where the `.pptx` and `.render/` land). Fix every issue by editing content: move text
    to a layout with room, split a slide, or move detail to the speaker notes, cutting only whole
    points (`deck-builder docs voice`). `deck-builder explain <CODE>` gives the cause and fix for any code.
-4. Build: `deck-builder build workspace/decks/<deck>` writes `workspace/out/<deck>.pptx` and its
-   manifest.
-5. Render and measure: `deck-builder render workspace/out/<deck>.pptx` writes
-   `workspace/out/<deck>.render/` and lists flagged slides; look at those slide PNGs and the contact
-   sheets, not every slide.
-6. Fix flagged slides in the deck file and run steps 3 to 5 once more. That run is the last: fix
+4. Inspect only what needs attention: `check --render` reports `changed_slides`, `changed_notes`, and `flagged_slides`. On a rebuild after a small edit, open only the PNGs for flagged and changed slides plus the contact sheets, not the whole deck.
+5. Fix flagged slides in the deck file and run step 3 once more. That run is the last: fix
    nothing after it, and report what's left.
 
 `deck-builder check workspace/decks/<deck> --render` runs steps 3 to 5 in one command, and is the

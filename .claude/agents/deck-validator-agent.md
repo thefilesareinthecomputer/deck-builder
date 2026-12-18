@@ -44,10 +44,10 @@ Read in two turns, each one batch of calls made together.
    render folder for the image names. When you're given a `storyboard.md`, read it and `docs` with topic `story` too: the
    storyboard is the approved storyline.
 2. The render folder: the contact sheets for rhythm, then every `slide-NN.png`, not only flagged
-   ones. This is the one pass that looks at all of them. When the main agent names the slides that
-   changed, read only those slides' images and the contact sheets: on an edit to a few slides of a
-   reviewed deck the others passed before, and on your second pass after a send-back your findings
-   on the others stand. Use the render you're
+   ones. This is the one pass that looks at all of them. When the main agent passes `changed_slides`
+   from `check --render`, read only those slides' images and the contact sheets: on an edit to a few
+   slides of a reviewed deck the others passed before, and on your second pass after a send-back your
+   findings on the others stand. Use the render you're
    given; run `check` with `render: true` (it builds, renders and measures) only when the main agent
    gives you no render or says it's out of date.
 

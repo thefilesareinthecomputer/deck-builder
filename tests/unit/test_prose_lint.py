@@ -57,3 +57,33 @@ def test_check_warns_per_field_and_only_from_the_third_contrast(ws, capsys):
     tells = [(i["slide"], i["field"], i["message"].split(" ")[0]) for i in out["issues"] if i["code"] == "PROSE_TELL"]
     assert code == 0  # warnings only
     assert tells == [(1, "title", "inflated"), (2, "body", "contrast")]
+
+
+@pytest.mark.parametrize("text,kind", [
+    ("This slide shows our Q3 numbers", "meta-commentary"),
+    ("In this slide we cover the rollout", "meta-commentary"),
+    ("We delve into the warehouse metrics", "inflated word"),
+    ("We streamline handoffs across teams", "inflated word"),
+])
+def test_expanded_prose_tells_catch_meta_commentary_and_ai_slop(text, kind):
+    assert kind in prose_tells(text)
+
+
+def test_check_warns_on_label_only_title_and_repetitive_bullet_openers(ws, capsys):
+    deck = write_deck(ws, """
+        ---
+        brand: stock
+        ---
+
+        ## Q3 Overview
+        layout: content
+
+        - Review the warehouse numbers
+        - Review the carrier invoices
+        - Review the store feedback
+        """)
+    code, out = cli_json(ws, "check", str(deck), capsys=capsys)
+    assert code == 0  # warnings only
+    issue_codes = {i["code"] for i in out["issues"]}
+    assert "TITLE_LABEL" in issue_codes
+    assert "FLOW_REPEAT" in issue_codes

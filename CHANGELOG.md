@@ -4,13 +4,28 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## Unreleased
 
-### Fixed
+### Added
 
-- `import` points an image cue (`SCREENSHOT:` or `DIAGRAM:` in the notes) at the file it copied into `assets/` when the slide has one cue and shows one image. The cue used to keep its original path, so `check` counted the image twice and warned `IMAGE_NO_SLOT` on a slide that showed it. Where the match isn't clear (more than one cue or image, or a cue on a slide with no image), the cues stay as written and `import-report.md` lists them with what to do. `explain IMAGE_NO_SLOT` covers a cue that names a shown image by another path.
+- `deck-builder paths [deck]` prints the resolved workspace and per-deck input (`source/`), staging (`deck.md`, `assets/`, `assets/screenshots/`, `notes.md`, `scratch/`), and output (`.pptx`, `.manifest.json`, `.render/`) paths with `[exists]`/`[missing]` status in text and `--json`.
+- `deck-builder new <name>` scaffolds a clean deck folder (`source/`, `assets/`, `assets/screenshots/`, and a valid starter `deck.md`), and `deck-builder stage <deck> <files...>` copies user inputs into `source/`, `assets/`, or `assets/screenshots/` without modifying originals and returns the exact `deck.md` reference.
+- `deck-builder check <deck> --render -o/--output <path>` directs the built `.pptx`, manifest, and `.render/` folder to `<path>` in one step.
+- `deck-builder brand show <slug> --compact` prints a dense one-line-per-layout cheat sheet for coding agents.
+- `build`, `check --render`, and their MCP tools now store per-slide `content_sha256` and `notes_sha256` hashes in the manifest and report `changed_slides` and `changed_notes` on rebuilds.
+- First-class dark brand kits via `generate.theme: dark` in `brand.yaml`: dark surface defaults, contrast-picked text on primary fills (`on_primary`), contrast-picked chart data labels on light and dark segments, 3:1+ table status colors on dark backgrounds, readable section kickers/rules, and dark code blocks by default.
+- Designed `cards-2` to `cards-5` layouts support optional head icons (`icon1..N`) and lead lines (`lead1..N`) and automatically reflow vertical spacing when optional fields (`icon`, `lead`, `footer`) are unused.
+- `current: n` now supports `process-3` to `process-6` layouts, overlaying non-current chevrons with the muted surface color and muting their text.
+- `check` now warns `TITLE_LABEL` for short topic-only titles on argument slides, `FLOW_REPEAT` when three or more bullets open with the same word, and expanded `PROSE_TELL` patterns including meta-commentary ("this slide shows") and additional inflated words.
 
 ### Changed
 
+- LibreOffice renders reuse a cached profile under `workspace/.cache/lo-profile` with a lockfile fallback to a throwaway profile when concurrent renders run.
+- `--json` output on `check`, `build`, `new`, `stage`, and coded errors includes an actionable `next` hint.
+- The review gate in `.claude/skills/deck-builder/SKILL.md` and `.claude/agents/deck-validator-agent.md` uses `changed_slides` from `check --render`, and `docs voice` and `docs story` include concrete before/after natural-phrasing rewrites and the 4-beat slide information-flow guide.
 - CONTRIBUTING's release steps end with updating your own install to the new release; an installed tool stays on its tag until you reinstall it.
+
+### Fixed
+
+- `import` points an image cue (`SCREENSHOT:` or `DIAGRAM:` in the notes) at the file it copied into `assets/` when the slide has one cue and shows one image. The cue used to keep its original path, so `check` counted the image twice and warned `IMAGE_NO_SLOT` on a slide that showed it. Where the match isn't clear (more than one cue or image, or a cue on a slide with no image), the cues stay as written and `import-report.md` lists them with what to do. `explain IMAGE_NO_SLOT` covers a cue that names a shown image by another path.
 
 ## 0.3.1 - 2026-12-16
 

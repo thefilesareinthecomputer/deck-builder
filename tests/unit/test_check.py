@@ -259,3 +259,32 @@ def test_bulk_unknown_token_stops_the_parse(tmp_path):
     deck, issues = markdown.parse(p, {"client": "Halvorsen"})
     assert [i.code for i in issues] == ["UNKNOWN_TOKEN"]
     assert deck.slides == []
+
+
+def test_check_output_flag_requires_render(ws, capsys):
+    deck = write_deck(ws, GOOD)
+    code, out = cli_json(ws, "check", str(deck), "-o", str(ws / "out" / "custom.pptx"), capsys=capsys)
+    assert code == 2
+    assert "--output" in out["error"] and "--render" in out["error"]
+
+
+def test_check_render_honors_output_flag(ws, capsys, monkeypatch):
+    from deck_builder import commands
+    from deck_builder.qa import render as qa_render
+
+    deck = write_deck(ws, GOOD)
+    custom = ws / "out" / "custom-dir" / "briefing.pptx"
+    monkeypatch.setattr(commands.qa_backends, "choose", lambda req: "libreoffice")
+
+    def fake_render(pptx, backend, dpi, batch, pages, brand, profile_dir=None):
+        rdir = pptx.with_name(pptx.stem + ".render")
+        rdir.mkdir(parents=True, exist_ok=True)
+        return qa_render.Rendered(backend=backend, out_dir=rdir, pdf=rdir / "deck.pdf",
+                                  slides=[], contact_sheets=[rdir / "contact-01.png"])
+
+    monkeypatch.setattr(commands.qa_render, "render", fake_render)
+    code, out = cli_json(ws, "check", str(deck), "--render", "-o", str(custom), capsys=capsys)
+    assert code == 0, out
+    assert custom.is_file()
+    assert out["output"] == str(custom)
+    assert out["render_dir"] == str(custom.with_name("briefing.render"))
