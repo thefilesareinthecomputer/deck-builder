@@ -4,9 +4,15 @@ The engine owns layout, styling and validation. You write content; the engine ch
 
 ## Where things live
 
-Every path here is relative to the folder holding `deck-builder.toml` (the folder `deck-builder init`
-made; in the clone, the clone's root). Run the CLI from that folder, and give agents paths from it,
-always starting `workspace/`. `<deck>` is the deck's folder name, short, lowercase and hyphenated
+First run `deck-builder project paths --json`. It reports the active config, workspace, deck
+names, output root, default brand and bundled fonts. Use `project paths <name>` for one deck.
+The table below uses the defaults. Substitute the actual paths from the command. The config
+records `workspace` relative to the project or as an absolute path. Optional `decks_dir` and
+`output_dir` select separate folders inside it. Inputs live under each deck's `source/`.
+
+The examples assume the folder holding `deck-builder.toml` as the current directory.
+The CLI also discovers the config from subfolders. Pass agents the paths reported by
+`project paths`. `<deck>` is the deck's folder name, short, lowercase and hyphenated
 (`q3-review`), which also names its built file; `<slug>` is a brand's short name. AGENTS.md, the skills and the agent files point here rather than
 restating this map.
 
@@ -66,6 +72,19 @@ beside `deck.md`.
 
 ## The steps
 
+`project init`, `project doctor` and `project paths` handle setup and discovery. The `deck` group
+covers new, stage, check, build, render, import, convert and fix-text. Direct commands still work.
+For source commands a bare name resolves to a local path first, then to the configured deck folder.
+Use an explicit file if a folder holds more than one source. Render takes an existing PowerPoint file.
+
+Before building, read the titles and layout choices in order. `deck check <name> --spine` gives a
+source-only view of a draft. A source-note marker means that a nonempty source line exists.
+Check the actual evidence. There is no extra approval step for routine builds.
+
+Automatic rendering uses installed PowerPoint for Mac first, otherwise LibreOffice. Set
+`[render]` backend to `"libreoffice"` to opt out, or use `--backend libreoffice` for one run.
+Automation permission errors require a user decision. PowerPoint remains unverified.
+
 1. Pick a brand: `deck-builder brand list`, then `deck-builder brand show <slug>` (or `--compact` for a dense one-line-per-layout cheat sheet) for its layouts,
    fields and budgets. Only those layouts exist.
 2. Scaffold and stage: `deck-builder new <deck> --brand <slug>`, then `deck-builder stage <deck> <files...>` for any user docs, photos or screenshots, or edit `workspace/decks/<deck>/deck.md` directly (`deck-builder docs deck-md`).
@@ -76,8 +95,9 @@ beside `deck.md`.
 5. Fix flagged slides in the deck file and run step 3 once more. That run is the last: fix
    nothing after it, and report what's left.
 
-`deck-builder check workspace/decks/<deck> --render` runs steps 3 to 5 in one command, and is the
-usual loop.
+Use `deck-builder deck check <name> --render --json` for the mechanical pass. Inspect the
+`contact_sheets` and `review_pngs` directly. MCP `check` with `render: true` or `render` accepts
+`preview: true` for the first sheet as an image alongside JSON. No desktop capture is needed.
 
 For an existing .pptx: `deck-builder import old.pptx workspace/decks/<new deck> --brand <slug>` writes
 `deck.md`, its images and `import-report.md` into a new deck folder, and the steps above rebuild it on

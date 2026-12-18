@@ -3,15 +3,30 @@
 The rules `brand init` builds into every generated kit, and the content rules that make a deck read well
 on those layouts. The `deck-builder` and `deck-brand` skills read this topic before writing or styling.
 
+## Decide what gets attention
+
+Start with the decision the audience can make. Give the strongest evidence the most space.
+Read the thumbnail. The title and the visual should point to the same conclusion. If a logo,
+bright panel or unrelated picture wins attention, reduce it or remove it.
+
+- On a cover, name the subject and the decision. Use a section only when the question changes.
+- On text slides, keep the claim above its reasons. Move implementation details to notes.
+- On a chart, name the comparison and units. Keep comparable scales, order bars deliberately
+  and use a single accent for the relevant series. Put exact lookup values in a table.
+- On a comparison, align both options against the same criteria in the same order.
+- On a diagram, trace the one path that matters. Split branches across slides if the labels
+  become a reading task. Include a meaningful description of the relationship in alt text.
+- On a closing slide, ask for the action the evidence supports. Include a date only when supplied.
+
 ## What the layouts do
 
 - **One title position.** Every content slide puts its title in the same box, top left, bold, so the eye
   finds it without searching.
 - **Type sized for how the deck is used.** `generate.mode` picks one of two documents. A `projected`
   deck (the default) is presented to a room: 32 pt titles, 24 pt single-column body, 20 pt for two
-  columns, 18 pt tables, and nothing under 18 pt. A `read` deck is sent ahead and read on a screen,
+  columns and 18 pt tables. Chart labels default to 14 pt and footer text to 10 pt. A `read` deck is sent ahead and read on a screen,
   like a consultancy's leave-behind: 28 pt titles, a 14 pt body set to a 9 in measure (about 90
-  characters a line), 13 pt columns, 12 pt tables, and text from the top of the body area.
+  characters a line), 13 pt columns, 12 pt tables and chart labels, and text from the top of the body area.
   `generate.type` adjusts any single size.
 - **Short content sits at the optical center.** A single-column body is centered in its area, a little
   above the middle of the slide, so three bullets don't hug the top and leave the lower half empty
@@ -19,7 +34,8 @@ on those layouts. The `deck-builder` and `deck-brand` skills read this topic bef
 - **Columns get structure.** Comparison columns sit on tinted panels with the heading inside; two-column
   slides get one thin divider. Nothing floats.
 - **Tables are quiet.** A dark header row, thin rules between rows, no vertical lines, numeric columns
-  right-aligned, and full content width directly under the title. Every column is at least as wide as
+  right-aligned, and full content width directly under the title. Short tables spread spare height
+  across rows after allowing for wrapped cells. Every column is at least as wide as
   its longest word, so no word breaks; the rest of the width follows content length. Five columns of
   short values fit a projected slide; more than that belongs in a read deck or an appendix.
 - **Charts are native and quiet.** Bar and column value axes start at zero, and data labels sit on the
@@ -28,12 +44,13 @@ on those layouts. The `deck-builder` and `deck-brand` skills read this topic bef
   background. A bar or column chart with labels drops its value axis and gridlines, since each bar
   shows its own number. Horizontal bars list their categories top to bottom in the order written.
 - **An optional takeaway.** Content, two-column, chart and table slides take a `takeaway:` field: one
-  sentence in a full-width band in the primary color at the bottom, for the conclusion the slide
+  sentence in a band at the bottom (primary on light kits, surface on dark kits) for the conclusion the slide
   supports. Leave it out and nothing is drawn.
 - **One accent.** A short rule in the accent color on title, section, closing and big-number slides, and
   bullets and agenda numbers in the primary color. No other decoration.
-- **Brand color in proportion.** Content slides are white with the brand color on titles, the table
-  header and small accents; title, section and closing slides are full-bleed primary color.
+- **Brand color in proportion.** Light kits use the primary color for title, section and closing
+  backgrounds. Dark kits keep the dark background and use ink for titles. Section labels and rules
+  use the accent when it has at least 3:1 contrast, then try primary and finally ink.
 - **Structure from shapes (designed set).** `layout_set: designed` adds layouts that draw their own
   structure: cards with colored label bands, process chevrons in a ramp of the primary color, and
   labeled bands. Every content slide gains a section label (`kicker:`) above the title and a

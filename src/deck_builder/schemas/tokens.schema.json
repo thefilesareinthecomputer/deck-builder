@@ -80,6 +80,7 @@
         "font_size": {"type": "number", "exclusiveMinimum": 0},
         "header_font_size": {"type": "number", "exclusiveMinimum": 0},
         "row_height": {"type": "number", "exclusiveMinimum": 0},
+        "max_row_height_factor": {"type": "number", "exclusiveMinimum": 0},
         "row_height_factor": {"type": "number", "exclusiveMinimum": 0},
         "header_fill": {"$ref": "#/$defs/colorRef"},
         "header_text": {"$ref": "#/$defs/colorRef"},

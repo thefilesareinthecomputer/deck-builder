@@ -22,7 +22,8 @@ code:                            # code blocks; brand init writes it from the pa
     operator: ink
     plain: ink
 chart:                           # styling for charts the engine draws; colors are palette names or hex
-  font_size: 12
+  font_size: 14                  # 12 in read mode by default
+  gap_width: 105                 # space between clusters as a percentage of bar width
   text_color: ink                # data labels
   axis_text_color: muted         # axis labels, the baseline and the legend: muted, or ink when muted is
                                  # under 4.5:1 on the background
@@ -32,7 +33,8 @@ table:                           # brand init writes every key, so each is visib
   font_size: 16                  # body cells; from brand.yaml generate.type.table
   header_font_size: 16
   row_height_factor: 2.0         # row height as a multiple of the font size
-  header_fill: primary
+  max_row_height_factor: 2.65    # optional cap on expansion into spare space. Fixed row_height wins.
+  header_fill: primary           # dark kits use surface with ink when contrast reaches 4.5:1
   header_text: background
   row_fill: background
   text: ink

@@ -27,7 +27,18 @@ from pptx.util import Emu
 
 from deck_builder.brand.inspect import estimate_chars
 from deck_builder.brand.kit import contrast, luminance
-from deck_builder.brand.layouts import CODE_EM, CODE_PAD_Y, CODE_PITCH, PH, Decor, LayoutDef, Scale, Style, layout_set
+from deck_builder.brand.layouts import (
+    CODE_EM,
+    CODE_PAD_Y,
+    CODE_PITCH,
+    PANEL_RADIUS,
+    PH,
+    Decor,
+    LayoutDef,
+    Scale,
+    Style,
+    layout_set,
+)
 from deck_builder.build.normalize import read_parts, rezip
 from deck_builder.build.text import CODE_FONT_DEFAULT
 from deck_builder.template import POTX_CT, PPTX_CT
@@ -89,8 +100,13 @@ def _on_primary(slots: dict[str, str]) -> tuple[str, str]:
     return "lt1", "bg1"
 
 
-def _section_kicker(slots: dict[str, str], on_primary_theme: str) -> str:
-    """Accent2 when it hits 3:1 (large text / graphic floor) on the primary fill, else the primary text color."""
+def _section_kicker(slots: dict[str, str], on_primary_theme: str, dark: bool) -> str:
+    """Keep the kicker and rule at 3:1 or better on the divider canvas."""
+    if dark:
+        for slot, ref in (("accent2", "accent2"), ("dk2", "tx2")):
+            if contrast(slots[slot], slots["lt1"]) >= 3.0:
+                return ref
+        return "tx1"
     return "accent2" if contrast(slots["accent2"], slots["dk2"]) >= 3.0 else on_primary_theme
 
 
@@ -120,8 +136,8 @@ def _rpr(ph: PH) -> str:
     attrs = ""
     if ph.size:
         attrs += f' sz="{int(ph.size * 100)}"'
-    if ph.bold:
-        attrs += ' b="1"'
+    if ph.bold or ph.kind == "title":
+        attrs += f' b="{int(ph.bold)}"'
     if ph.italic:
         attrs += ' i="1"'
     fill = f'<a:solidFill><a:schemeClr val="{ph.color}"/></a:solidFill>' if ph.color else ""
@@ -193,10 +209,15 @@ def _scheme(ref: str) -> str:
 
 def _decor_sp(shape_id: int, dec: Decor) -> str:
     """A filled shape with no outline or text, drawn behind the layout's placeholders."""
+    # Keep a constant corner radius across wide comparison panels and narrow cards.
+    adjustment = ""
+    if dec.geom == "roundRect":
+        radius = round(100000 * PANEL_RADIUS / min(dec.w, dec.h))
+        adjustment = f'<a:gd name="adj" fmla="val {radius}"/>'
     return (f'<p:sp><p:nvSpPr><p:cNvPr id="{shape_id}" name="Decoration {shape_id}"/><p:cNvSpPr/>'
             f'<p:nvPr userDrawn="1"/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{emu(dec.x)}" y="{emu(dec.y)}"/>'
             f'<a:ext cx="{emu(dec.w)}" cy="{emu(dec.h)}"/></a:xfrm>'
-            f'<a:prstGeom prst="{dec.geom}"><a:avLst/></a:prstGeom>'
+            f'<a:prstGeom prst="{dec.geom}"><a:avLst>{adjustment}</a:avLst></a:prstGeom>'
             f"<a:solidFill>{_scheme(dec.fill)}</a:solidFill><a:ln><a:noFill/></a:ln></p:spPr>"
             '<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp>')
 
@@ -458,7 +479,8 @@ def tokens_for(defs: list[LayoutDef], meta: dict[str, Any], scale: Scale | None 
     mapping = meta.get("theme_colors") or {}
     palette = meta.get("palette") or {}
     slots = slot_colors(meta)
-    defaults = DARK_SLOT_COLORS if (meta.get("generate") or {}).get("theme") == "dark" else DEFAULT_SLOT_COLORS
+    dark = (meta.get("generate") or {}).get("theme") == "dark"
+    defaults = DARK_SLOT_COLORS if dark else DEFAULT_SLOT_COLORS
     on_prim_slot, _ = _on_primary(slots)
 
     def name_for(slot: str, fallback: str) -> str:
@@ -516,12 +538,17 @@ def tokens_for(defs: list[LayoutDef], meta: dict[str, Any], scale: Scale | None 
             entry["bleed"] = True
         entry["fields"] = fields
         layouts[ld.key] = entry
+    header_fill = name_for("dk2", "primary")
+    header_text = name_for(on_prim_slot, "ink" if on_prim_slot == "dk1" else "background")
+    if dark and contrast(slots["dk1"], slots["lt2"]) >= TEXT_CONTRAST:
+        header_fill, header_text = name_for("lt2", "surface"), name_for("dk1", "ink")
     out: dict[str, Any] = {
         "spec_version": 1,
         "text": {"code_font": code_font(meta)},
         # Quiet chart furniture: axis labels and the legend in the muted color (ink when muted is too light
         # for 4.5:1), and gridlines a faint tint of ink.
-        "chart": {"font_size": 12, "text_color": name_for("dk1", "ink"),
+        "chart": {"font_size": max(12, min(14, s.table)), "gap_width": 105,
+                  "text_color": name_for("dk1", "ink"),
                   "axis_text_color": furniture_color(meta)[0],
                   "gridline_color": _mix(slots["dk1"], slots["lt1"], GRIDLINE_SHARE),
                   "colors": [chart_color(name_for(slot, role), slots[slot], slots["lt1"])
@@ -529,8 +556,7 @@ def tokens_for(defs: list[LayoutDef], meta: dict[str, Any], scale: Scale | None 
                                                 ("accent3", "muted"), ("accent4", "accent4"))]},
         # A dark header, then rows split by thin rules: no banding and no vertical lines.
         "table": {"font_size": s.table, "header_font_size": s.table, "row_height_factor": TABLE_ROW_FACTOR,
-                  "header_fill": name_for("dk2", "primary"),
-                  "header_text": name_for(on_prim_slot, "ink" if on_prim_slot == "dk1" else "background"),
+                  "max_row_height_factor": 2.65, "header_fill": header_fill, "header_text": header_text,
                   "row_fill": name_for("lt1", "background"), "text": name_for("dk1", "ink"),
                   "rule": _mix(slots["dk1"], slots["lt1"], TABLE_RULE_SHARE),
                   "status": {k: legible(v, v, [slots["lt1"]], TEXT_CONTRAST) for k, v in STATUS_COLORS.items()}},
@@ -583,12 +609,21 @@ def generate(meta: dict[str, Any], source_dir: Path) -> tuple[bytes, dict[str, A
     anchor = gen.get("body_anchor", "top" if mode == "read" else "middle")  # documents read from the top
     slots = slot_colors(meta)
     on_prim_slot, on_prim_theme = _on_primary(slots)
-    style = replace(Style.from_meta(gen),
+    style = Style.from_meta(gen)
+    style = replace(style,
                     ramp_floor=ramp_floor(slots["dk2"], slots[on_prim_slot]),
                     on_primary=on_prim_theme,
-                    section_kicker=_section_kicker(slots, on_prim_theme))
+                    section_kicker=_section_kicker(slots, on_prim_theme, style.dark))
     defs = layout_set(gen.get("layout_set", "standard"), w_in, h_in, scale, anchor, gen.get("big_number", "light"),
                       mode, style)
+
+    for layout in defs:
+        override = gen.get("layout_overrides", {}).get(layout.key)
+        if override:
+            layout.description = override.get("use", layout.description)
+            heading = next(ph for ph in layout.phs if ph.field == layout.heading)
+            heading.size = override.get("heading_size", heading.size)
+            heading.bold = override.get("heading_bold", heading.bold)
 
     prs = Presentation()
     prs.slide_width, prs.slide_height = Emu(w_emu), Emu(h_emu)

@@ -178,8 +178,13 @@ def test_a_deck_with_issues_is_an_error_result_with_the_issues(server, ws):
 def test_render(server, ws):
     write_deck(ws, GOOD)
     assert not call(server, "build", deck="decks/deck.md")[0]
-    err, out = call(server, "render", pptx="out/decks.pptx", slides="1")
-    assert not err and Path(out["contact_sheets"][0]).is_file()
+    import base64
+
+    reply = server.call(mcp.TOOLS["render"], {"pptx": "out/decks.pptx", "slides": "1", "preview": True})
+    assert not reply["isError"]
+    text, image = reply["content"]
+    sheet = Path(json.loads(text["text"])["contact_sheets"][0])
+    assert image["mimeType"] == "image/png" and base64.b64decode(image["data"]) == sheet.read_bytes()
 
 
 def test_brand_tools(server, ws):
@@ -457,3 +462,13 @@ def test_add_asset_refuses_what_isnt_a_png_logo_or_icon(ws, capsys, make, as_, w
     make(ws / "thing.png")
     code, out = cli_json(ws, "brand", "add-asset", "stock", str(ws / "thing.png"), "--as", as_, capsys=capsys)
     assert code == 2 and why in out["error"]
+
+
+def test_preview_requires_a_render_and_uses_a_workspace_slug(server, ws):
+    folder = ws / "decks" / "brief"
+    folder.mkdir()
+    (folder / "deck.md").write_text(GOOD)
+    err, message = call(server, "check", deck="brief", preview=True)
+    assert err and "render: true" in message
+    err, data = call(server, "check", deck="brief", spine=True)
+    assert not err and data["spine"][0]["layout"] == "title"

@@ -322,6 +322,7 @@ def diff_manifests(prev: dict[str, Any] | None, curr: dict[str, Any]) -> tuple[l
         return all_nums, []
     if (prev.get("engine") != curr.get("engine")
             or (prev.get("brand") or {}).get("slug") != (curr.get("brand") or {}).get("slug")
+            or (prev.get("brand") or {}).get("style_sha256") != (curr.get("brand") or {}).get("style_sha256")
             or (prev.get("brand") or {}).get("template_sha256") != (curr.get("brand") or {}).get("template_sha256")):
         return all_nums, []
     prev_slides = prev.get("slides") or []
@@ -404,7 +405,9 @@ def build(deck: Deck, brand: Brand, deck_path: Path, out_path: Path, cache_dir: 
 
     manifest = {
         "engine": __version__,
-        "brand": {"slug": brand.slug, "version": brand.version, "template_sha256": template_sha},
+        "brand": {"slug": brand.slug, "version": brand.version, "template_sha256": template_sha,
+                  "style_sha256": hashlib.sha256(json.dumps([brand.meta, brand.tokens], sort_keys=True,
+                                                            default=str).encode()).hexdigest()},
         "input": {"file": deck_path.name, "path": str(deck_path.resolve()), "sha256": input_sha,
                   "content_sha256": content_sha},
         "output": {"file": out_path.name, "sha256": hashlib.sha256(blob).hexdigest(),

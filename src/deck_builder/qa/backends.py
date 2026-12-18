@@ -43,29 +43,32 @@ def choose(requested: str) -> str:
         if tools.soffice() is None:
             raise EnvError(f"LibreOffice not found; install it: {tools.install_hint('libreoffice')}")
         return "libreoffice"
-    if tools.soffice() is not None:
-        return "libreoffice"
     if tools.powerpoint():
         return "powerpoint"
+    if tools.soffice() is not None:
+        return "libreoffice"
     raise EnvError("no renderer: install Microsoft PowerPoint (Mac) or LibreOffice "
                    f"({tools.install_hint('libreoffice')})")
 
 
+FONT_DIR = Path(__file__).resolve().parents[1] / "data" / "fonts"
 MAC_FONT_DIRS = ("/System/Library/Fonts", "/Library/Fonts", "~/Library/Fonts")
 FONT_CACHE = Path("~/Library/Caches/deck-builder/fontconfig").expanduser()
 
 
 def lo_env(tmp: str) -> dict[str, str]:
-    """Headless LibreOffice on macOS sees only its bundled fonts, so every brand font renders as a
-    substitute. Point its fontconfig at the macOS font folders, unless the caller set its own."""
+    """Keep system fonts and make packaged fonts visible to this LibreOffice process only."""
     env = dict(os.environ)
-    if sys.platform != "darwin" or "FONTCONFIG_FILE" in env:
+    if "FONTCONFIG_FILE" in env:
         return env
     conf = Path(tmp, "fonts.conf")
-    dirs = "".join(f"<dir>{escape(d)}</dir>" for d in MAC_FONT_DIRS)
-    conf.write_text(f'<?xml version="1.0"?><fontconfig>{dirs}<cachedir>{escape(str(FONT_CACHE))}</cachedir>'
-                    '</fontconfig>\n',
-                    encoding="utf-8")
+    dirs = f"<dir>{escape(str(FONT_DIR))}</dir>"
+    if sys.platform == "darwin":
+        system = "".join(f"<dir>{escape(d)}</dir>" for d in MAC_FONT_DIRS)
+        dirs = system + dirs + f"<cachedir>{escape(str(FONT_CACHE))}</cachedir>"
+    else:
+        dirs = "<include>/etc/fonts/fonts.conf</include>" + dirs
+    conf.write_text(f'<?xml version="1.0"?><fontconfig>{dirs}</fontconfig>\n', encoding="utf-8")
     env["FONTCONFIG_FILE"] = str(conf)
     return env
 

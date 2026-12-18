@@ -35,9 +35,10 @@ def test_doctor_says_how_to_install_the_cli_when_its_missing(ws, capsys, monkeyp
     assert "/constraints.txt" in check["fix"] and "--editable" not in check["fix"]
 
 
-def test_render_backend_prefers_libreoffice_over_unverified_powerpoint():
+def test_render_backend_prefers_powerpoint_when_both_installed():
     checks = [Check("poppler", "ok", ""), Check("libreoffice", "ok", ""), Check("powerpoint", "unverified", "")]
-    assert doctor.render_backend(checks) == "libreoffice"
+    assert doctor.render_backend(checks) == "powerpoint"
+    assert doctor.render_backend(checks, "libreoffice") == "libreoffice"
 
 
 def test_render_backend_falls_back_to_powerpoint_without_libreoffice():

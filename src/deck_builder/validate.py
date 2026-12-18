@@ -18,13 +18,11 @@ from deck_builder.brand.generate import LINE_EM
 from deck_builder.brand.layouts import CODE_EM
 from deck_builder.brand.registry import Brand
 from deck_builder.build.visuals import (
-    CELL_PAD_EMU,
-    CHAR_EM,
     CHART_TYPES,
     CODE_TITLE_LINES,
     TABLE_DEFAULTS,
-    column_widths,
     number_columns,
+    table_spacing,
 )
 from deck_builder.errors import Issue
 from deck_builder.images import IMAGE_EXT
@@ -896,22 +894,6 @@ def _check_table(name: str, t: Table, fs: dict[str, Any], brand: Brand, layout: 
     return out
 
 
-def _wrapped_lines(text: str, col_width_pt: float, font_size_pt: float) -> int:
-    """A rough estimate of how many lines a cell's text wraps to at a column width, word by word: no
-    real font metrics at check time, so an average glyph is taken as CHAR_EM of the font size wide."""
-    if not text or col_width_pt <= 0:
-        return 1
-    per_line = max(1, int(col_width_pt / (font_size_pt * CHAR_EM)))
-    lines, used = 1, 0
-    for word in text.split():
-        need = len(word) if used == 0 else used + 1 + len(word)
-        if need <= per_line or used == 0:
-            used = need
-        else:
-            lines, used = lines + 1, len(word)
-    return lines
-
-
 def _check_table_height(name: str, t: Table, fs: dict[str, Any], brand: Brand, layout: Any,
                         at: dict[str, Any]) -> list[Issue]:
     idx = fs.get("idx")
@@ -922,16 +904,9 @@ def _check_table_height(name: str, t: Table, fs: dict[str, Any], brand: Brand, l
         return []
     height_pt = ph.height / EMU_PER_PT
     tok = {**TABLE_DEFAULTS, **(brand.tokens.get("table") or {})}
-    font_size = max(tok["font_size"], tok["header_font_size"])
-    row_h = font_size * tok["row_height_factor"]
     if not t.header or any(len(r) != len(t.header) for r in t.rows):
         return []
-    # the same column widths build gives the table, less each cell's insets
-    widths = [(w - CELL_PAD_EMU) / EMU_PER_PT for w in column_widths(t, int(ph.width), font_size)]
-    est_height = 0.0
-    for row in [t.header, *t.rows]:
-        lines = max(_wrapped_lines(plain(c), w, font_size) for c, w in zip(row, widths, strict=True))
-        est_height += max(row_h, lines * font_size * 1.2 + 7.2)  # a wrapped row grows past its set height
+    _, est_height = table_spacing(t, int(ph.width), height_pt, tok)
     if est_height > height_pt:
         return [Issue("TABLE_TALL",
                       f"estimated table height {est_height:.0f} pt exceeds its placeholder's {height_pt:.0f} pt",

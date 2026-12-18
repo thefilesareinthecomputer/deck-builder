@@ -79,6 +79,18 @@
         "slide_size": {"enum": ["16:9", "4:3"]},
         "theme": {"enum": ["light", "dark"], "description": "light (default) or dark: dark sets dark-surface defaults, contrast-safe primary text, readable status colors and dark code blocks"},
         "layout_set": {"enum": ["minimal", "standard", "full", "designed"], "description": "designed: full, plus a section label and subtitle on content slides and the cards, process and bands layouts"},
+        "layout_overrides": {
+          "type": "object",
+          "description": "Customize existing layout keys in this set without changing the deck format.",
+          "additionalProperties": {
+            "type": "object", "minProperties": 1, "additionalProperties": false,
+            "properties": {
+              "use": {"type": "string", "minLength": 1},
+              "heading_size": {"type": "number", "minimum": 18, "maximum": 200},
+              "heading_bold": {"type": "boolean"}
+            }
+          }
+        },
         "logo_on_master": {"type": "string"},
         "slide_numbers": {"type": "boolean", "description": "a slide number on layouts that show the master (default true)"},
         "type": {

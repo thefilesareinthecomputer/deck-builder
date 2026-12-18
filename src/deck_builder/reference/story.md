@@ -43,9 +43,33 @@ or generated.
 
 ## The title spine
 
-Read in order, the titles alone tell the argument. Write them first, before choosing any layout: if the
-spine doesn't persuade on its own, no visual will rescue it. Each title is a full sentence stating a
-conclusion ("Capping outliers fixed the forecast"), not a topic ("Forecast fix").
+Before writing body copy, state the audience, the decision and what evidence could change it.
+Draft the Markdown headings together with their `layout:` lines. For each, name the evidence,
+what it means and why the next slide follows. Keep these planning notes out of slide text.
+
+Read the headings aloud without the body. Lead with the answer when it is known. If removing a
+slide leaves the reasoning intact, combine it or move its detail to notes. If two titles need
+a spoken explanation to connect them, supply the missing premise from the sources or narrow the claim.
+Compare the final order with `check <deck> --spine` when useful. This view reports source-note
+presence only. The author checks what the source actually supports.
+
+## Which numbers earn space
+
+Ask what action, comparison or risk changes if the number changes. A count without stakes belongs
+in notes. Name the period, baseline, units and denominator where needed. For rates, check whether
+the difference is in percent or percentage points. Keep the original population and time window.
+Use a chart for a pattern, a table for lookup, a single large number for a decision threshold.
+
+Fictional example. A dispatch team must decide whether to extend a pilot. Its goal is 95% on time.
+The pilot delivered 92 of 100 orders on time in May, up from 84 of 100 in April.
+
+| Slide heading | Layout | What earns its place |
+|---|---|---|
+| May deliveries improved but missed the 95% goal | chart | Compare both months with the target. |
+| Three more on-time orders would have met the goal | big-number | Use `## 3` with the denominator and implication in the caption. Keep this slide only if staffing depends on the gap. |
+| We need the reasons for the eight late orders before expanding | statement | The data supports an investigation. It cannot establish a cause. |
+
+Do not copy the example's numbers into a real deck.
 
 ## Choosing the arc
 
@@ -74,44 +98,18 @@ much is left.
 
 ## Pacing from slide to slide
 
-Comics name the step between two panels, and the same steps work between slides. Choose each one on purpose
-and write it in `after`:
-
-- **Establishing shot, then close-up.** The whole (a chart of the year, the process, the map) before a
-  detail of it. The audience needs the frame before the detail means anything.
-- **Moment to moment.** The same view, one thing changed: the same chart with the next quarter added, the
-  same code with the next lines highlighted. Use it for a change you want noticed. Inside one slide,
-  `motion: fade` does the same: steps, cards or items appear one click at a time, so the presenter sets
-  the pace. Use it on a few slides where the order is the point, never as decoration.
-- **Subject to subject.** A different view of the same idea: the number, then the customer it happened to.
-- **Scene to scene.** A jump to the next part; mark it with a section slide or the returning map.
-- **Closure.** When the step between two slides is obvious, leave it out and let the audience make it.
-- **One splash.** The single most important slide gets the biggest treatment (`big-number`, `statement`,
-  a photo edge to edge on `image-full`, a `quote`), and only one slide in a deck gets it.
-
-Alternate dense and sparse slides: a table or a chart, then a slide with one number or one sentence. Three
-slides in a row on one layout read as a document (`check` warns as `LAYOUT_RUN`).
+Make each transition do a job. Show the overall result before a breakdown. Keep the same scale and
+order across comparable charts. Follow an exception with its consequence and the proposed response.
+Use a section break only when the audience needs to change questions. Leave out suspense, invented
+conflict, slogans and forced analogies. A repeated layout can help a comparison. Review `LAYOUT_RUN`
+for unnecessary repetition.
 
 ## One idea per slide
 
-Every content slide should scan in four beats, top to bottom, in under five seconds:
-
-1. **Kicker (`kicker:`)** locates where the slide sits in the deck ("Q4 plan").
-2. **Title (`##`)** states the claim or conclusion as a full sentence ("Same-day delivery adds 9% to Q4 revenue").
-3. **Body or visual** proves that single claim in at most four chunks (a chart, a table, 2 to 4 cards, or 3 to 4 short bullets). If a slide has two separate claims or more than four chunks, split it.
-4. **Takeaway (`takeaway:`)** names the decision, implication or next step when the visual alone does not say it.
-
-Animation's working rules apply to slides:
-
-- **Staging.** One clear idea per slide, placed where the eye goes first.
-- **Anticipation.** Set up the question with the real data before the answer: the chart of the spike before
-  the code that fixed it.
-- **Exaggeration, once.** The one number the deck is about gets the biggest type in the deck; no other
-  number competes with it.
-- **Timing.** Spend slides where the audience needs time: a hard idea gets two slides, an easy one gets a
-  line in another slide's notes.
-- **Follow-through.** A later slide calls back to an earlier number, image or phrase, so the deck feels
-  built rather than listed.
+A kicker locates the topic. The title states the claim. The visual supplies evidence. A takeaway
+can name the implication when the audience needs it. Omit optional fields that repeat the title.
+The most important evidence should remain legible in the contact sheet as a pattern, even when the
+individual labels need a full-size view.
 
 ## Emphasis and type
 

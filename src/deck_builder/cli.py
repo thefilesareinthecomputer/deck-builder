@@ -18,21 +18,21 @@ Handler = Callable[[argparse.Namespace], Result]
 
 EPILOG = """\
 start here:
-  deck-builder doctor                what this machine can do; building needs nothing
+  deck-builder project doctor        what this machine can do; building needs nothing
                                      more, rendering (--render) needs LibreOffice or
                                      PowerPoint for Mac, and poppler
-  deck-builder init                  set up this folder: deck-builder.toml, a neutral
+  deck-builder project init          set up this folder: deck-builder.toml, a neutral
                                      brand and example decks under workspace/
-  deck-builder check workspace/decks/how-it-works --render
+  deck-builder project paths         find decks, input folders and output locations
+  deck-builder deck check how-it-works --render
                                      check, build and render the example deck
   deck-builder docs deck-md          how to write a deck; `deck-builder docs` lists
                                      every topic
   deck-builder docs workflow         the steps, and where every input and output lives
 
-Run the CLI from the folder holding deck-builder.toml: the paths here and in the
-docs are relative to it, and paths you type are read from where you run. Decks live
-in workspace/decks/<deck>/, brand kits in workspace/brands/<slug>/, and built decks
-and renders in workspace/out/.
+The project and deck actions also work directly (deck check = check).
+Run from the project folder or any subfolder. Paths you type are relative to
+the current folder. Use project paths <name> to see a deck's configured paths.
 
 --config goes before the command: deck-builder --config <file> <command>. Without
 it, the config is $DECK_BUILDER_CONFIG, else the nearest deck-builder.toml at or
@@ -77,9 +77,24 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     ap.add_argument("--config", help="config file (default: nearest deck-builder.toml)")
     sub = ap.add_subparsers(dest="command", metavar="<command>")
     handlers: dict[str, Handler] = {}
+    groups = {
+        "project": ("init", "paths", "doctor"),
+        "deck": ("new", "stage", "check", "build", "render", "convert", "import", "fix-text"),
+    }
+    # Both spellings share the same parser and handler, including JSON command names.
+    grouped = {}
+    for group, verbs in groups.items():
+        parent = sub.add_parser(group, help=", ".join(verbs))
+        grouped[group] = parent.add_subparsers(dest="command", required=True, metavar="<action>",
+                                                help=f"choose a {group} action")
 
     def add(name: str, help_: str, handler: Handler) -> argparse.ArgumentParser:
-        p = sub.add_parser(name, help=help_, description=help_)
+        group = next((g for g, verbs in groups.items() if name in verbs), None)
+        if group:
+            p = grouped[group].add_parser(name, help=help_, description=help_)
+            sub.choices[name] = p
+        else:
+            p = sub.add_parser(name, help=help_, description=help_)
         p.add_argument("--json", action="store_true", help="print one JSON object")
         handlers[name] = handler
         return p
@@ -90,6 +105,7 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p.add_argument("code", help="an issue code from a check or build, e.g. BUDGET_CHARS")
 
     p = add("init", "create the workspace, config, neutral example brand and example decks", commands.init_cmd)
+    p.add_argument("--workspace", help="dedicated workspace folder relative to the new config or absolute")
     p.add_argument("--dir", help="the folder to set up, created if missing: deck-builder.toml and workspace/ "
                                  "(brands, decks, out) go in it (default: the current directory)")
     p = add("doctor", "check dependencies, render backends, the config and the agents' tools; exits 2 when decks "
@@ -143,17 +159,18 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p.add_argument("target", help="a brand slug, or a deck file to list the assets its slides use")
     p.add_argument("--images", action="store_true", help="for a deck: each image its fields and notes name, and "
                    "whether it's shown, cropped, notes only, missing or unused")
-    deck_help = "a deck.md, deck.xlsx or deck.csv file, or the folder holding it"
+    deck_help = "a deck name, a deck.md, deck.xlsx or deck.csv file, or the folder holding it"
     p = add("check", "validate a deck; with --render, also build, render and measure it", commands.check)
     p.add_argument("deck", help=deck_help)
     p.add_argument("--brand", help="brand slug (overrides the deck's brand:)")
     p.add_argument("--render", action="store_true", help="also build, render and measure: the .pptx goes to "
                    "workspace/out/<deck folder name>.pptx (or the front matter's output:), and the PDF, slide "
                    "PNGs and contact sheets into <name>.render/ beside it")
+    p.add_argument("--spine", action="store_true", help="review titles, layouts and source notes before building")
     p.add_argument("--trim", action="store_true", help="list the text budget issues as one row per field, most "
                    "over first: trim (doesn't fit its box) or fits (over a rough count only)")
     p.add_argument("--backend", choices=["auto", "powerpoint", "libreoffice"], default=None,
-                   help="only with --render: default from config: auto prefers LibreOffice, then PowerPoint")
+                   help="only with --render: default from config: auto prefers PowerPoint for Mac, then LibreOffice")
     p.add_argument("-o", "--output",
                    help="only with --render: the .pptx to write, or an existing folder to write it in "
                         "(the .render/ folder goes beside it)")
@@ -195,7 +212,7 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
             "slides to look at", commands.render_cmd)
     p.add_argument("pptx", help="a built .pptx (to build and render a deck in one step: check --render)")
     p.add_argument("--backend", choices=["auto", "powerpoint", "libreoffice"], default=None,
-                   help="default from config: auto prefers LibreOffice, then PowerPoint")
+                   help="default from config: auto prefers PowerPoint for Mac, then LibreOffice")
     p.add_argument("--slides", help="only these slide numbers, comma-separated; the other slides' PNGs from an "
                                     "earlier run stay, deck.pdf holds the whole deck and the contact sheets only "
                                     "these slides")

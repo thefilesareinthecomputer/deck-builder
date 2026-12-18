@@ -97,3 +97,17 @@ def test_table_tall_is_quiet_for_a_table_that_fits(ws, capsys):
     code, out = cli_json(ws, "check", str(write_deck(ws, TABLE_DECK)), capsys=capsys)
     assert code == 0
     assert not any(i["code"] == "TABLE_TALL" for i in out["issues"])
+
+
+def test_table_spacing_respects_fractional_room_fixed_rows_and_wrapped_text():
+    from deck_builder.build.visuals import table_spacing
+    from deck_builder.model import Table
+
+    tok = dict(font_size=15, header_font_size=15, row_height_factor=2, max_row_height_factor=2.65)
+    table = Table(["Item"], [["Paper"]] * 6)
+    row, total = table_spacing(table, 1000000, 225, tok)
+    assert 30 < row < 33 and total <= 225
+    assert table_spacing(table, 1000000, 225, dict(tok, row_height=31)) == (31, 217)
+    table.header = ["Paper Goods Orders"]
+    row, total = table_spacing(table, 1000000, 225, tok)
+    assert row == 30 and total > 225

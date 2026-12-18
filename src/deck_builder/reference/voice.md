@@ -20,6 +20,18 @@ the storyteller, the builder and the main agent. They apply to titles, fields an
 - Accuracy comes before tidiness. A rewrite keeps every fact, name and number of the line it replaces;
   when you aren't sure a reworded fact still holds, keep the source's wording and flag it in your report.
 
+## Business writing pass
+
+Read the title as a sentence you could defend in a meeting. Name the subject and the change.
+Replace praise with the observed result. Mark estimates, decisions and recommendations as such.
+Keep an uncertainty when it changes the decision. Never manufacture an antagonist, a reveal,
+a ritual three-part slogan or an unsupported cause.
+
+Fictional example. Replace "A game-changing quarter for service" with "Late orders fell from
+16 to 8 per 100 deliveries in May." If the reason is unknown, say so in the notes. Include
+the figure only when the service decision depends on it. Put the underlying records in a
+`Source:` line and verify the dates and denominator before writing.
+
 ## Sentences
 
 - Every title, bullet, subtitle, takeaway and speaker note is a full sentence with a subject and a verb.

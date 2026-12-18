@@ -34,8 +34,8 @@ command for anything missing and wait for the user to run it or approve it. What
 | Tool | Needed for |
 |---|---|
 | poppler | Rendering and overflow measurement |
-| LibreOffice | Renders; the verified backend, and what `auto` uses when it's installed |
-| Microsoft PowerPoint | Renders on a Mac when LibreOffice isn't installed; not yet verified |
+| LibreOffice | Open-source fallback or explicit choice |
+| Microsoft PowerPoint | Preferred by `auto` on Mac when installed. Still unverified |
 
 Building and checking decks needs none of these. Without poppler and a renderer, the user can
 build but not see renders.
@@ -46,20 +46,19 @@ opens PowerPoint, and the first time macOS asks to let the app running Claude Co
 If they denied it, walk them to System Settings > Privacy & Security > Automation and have them
 allow it. `scripts/probe_powerpoint.sh <deck.pptx>` runs the full check of that backend.
 
-## 2. Create the workspace
+## 2. Remember the project
 
-```
-uv run deck-builder init
-```
+Run `deck-builder project paths --json` from the project. Reuse a matching project config.
+If the result is missing, inherited from another project or only a personal fallback, ask once
+where to keep the workspace, source decks and delivery files, which brand to use by default,
+and whether they prefer LibreOffice. Offer the defaults together. Ask only about missing choices.
 
-This creates `workspace/` (`brands/`, `decks/`, `out/` and `.cache/`; all gitignored), `deck-builder.toml`, the neutral
-example brand and two example decks in `workspace/decks/`. Running it again changes nothing.
-
-To keep their decks in a folder outside the clone, run `uv run deck-builder init --dir <path>`
-from the clone (it creates the folder if needed). Then work from that folder with
-`uv run --project <clone> deck-builder ...`; the CLI finds that folder's `deck-builder.toml`. Either
-way, every path from here on starts `workspace/` and is relative to the folder holding
-`deck-builder.toml`.
+Use `deck-builder project init` from the project root. Add `--workspace <folder>` for a dedicated
+location elsewhere. For custom subfolders, write the agreed `workspace`, `decks_dir`,
+`output_dir`, `default_brand` and `[render]` backend in the project's new `deck-builder.toml`
+before running init. Deck and output directories are separate children of the workspace.
+Do not replace an existing config. Confirm the result with `project paths` and use its resolved
+paths throughout. Stage only named files. Never scan a project for documents on your own.
 
 Then install the CLI on their PATH, with their OK: a release pinned to its tag with that tag's
 `constraints.txt`, as the README's Install section shows (the newest version in `CHANGELOG.md`).
@@ -89,18 +88,17 @@ Options 2 to 4 hand off to the `deck-brand` skill, which comes back here when th
 
 ## 4. First deck
 
-Build and render the example deck. If they set up their own brand, change `brand: neutral` in
-the deck's front matter to their slug first.
+Build the bundled example on neutral. For another compatible brand, add `--brand <slug>`.
 
 ```
-uv run deck-builder check workspace/decks/how-it-works/deck.md --render
+uv run deck-builder deck check how-it-works --render
 ```
 
 That builds `workspace/out/how-it-works.pptx`, renders it, and writes the slide PNGs and a
 contact sheet to `workspace/out/how-it-works.render/`. Open `contact-01.png` with them and say
 what they're looking at, then point them at the `.pptx` to open in PowerPoint or Keynote. When
 `doctor` showed no render backend, run `uv run deck-builder build workspace/decks/how-it-works` instead,
-which builds the same `.pptx` without the slide images, and say renders wait on LibreOffice and poppler.
+which builds the same `.pptx` without the slide images, and name the missing renderer or poppler tools.
 `workspace/decks/bulk-outreach/` is the one-deck-per-row example; its `deck.md` names the command.
 Then show the workflow for their own decks: `uv run deck-builder docs workflow`, which starts with the
 map of where their source files, drafts and built decks live.

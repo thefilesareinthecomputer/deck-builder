@@ -1,5 +1,10 @@
 # The deck.md format
 
+Start with one `##` heading and one `layout:` per slide. Read the claims in order against the
+audience's decision before filling fields. `deck-builder deck check <name> --spine` shows the sequence
+and marks nonempty `Source:` notes. A partial draft can still report missing required fields.
+CSV and Excel use the same slide model. Use `convert` to check a round trip.
+
 ````markdown
 ---
 spec_version: 1

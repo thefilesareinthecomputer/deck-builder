@@ -24,4 +24,13 @@ def errors(name: str, data: Any) -> list[str]:
     for e in validator.iter_errors(data):
         where = ".".join(str(p) for p in e.absolute_path) or "(top level)"
         out.append(f"{name}.yaml {where}: {e.message}")
+    if name == "brand" and not out:
+        from deck_builder.brand.layouts import SETS
+
+        gen = data.get("generate", {})
+        selected = gen.get("layout_set", "standard")
+        for key in gen.get("layout_overrides", {}):
+            if key not in SETS[selected]:
+                out.append(f"brand.yaml generate.layout_overrides: {key!r} is outside the {selected} set. "
+                           "Choose a layout from this set or change layout_set.")
     return sorted(out)

@@ -29,7 +29,8 @@ calls which command.
 ## CLI commands
 
 Every CLI command belongs to the main agent: the subagents have no shell, and the decomposer and the
-storyteller have neither a shell nor an MCP server. Six commands exist only as CLI, never as MCP tools:
+storyteller have neither a shell nor an MCP server. The `project` and `deck` groups wrap the same actions as the short commands.
+Only the main agent runs `project paths`, `deck new` and `deck stage`. Other CLI-only commands include
 `init`, `mcp`, `schema` and `skills install` set up or link the local install; `brand copy` copies a
 kit under a new slug, which the main agent runs when the user renames or versions a brand; and
 `fix-text` replaces invisible characters in a deck file, which the main agent runs when `check` warns
@@ -43,7 +44,7 @@ tool's owner when the job is delegated to a subagent.
 
 | Tool | Owner | Notes |
 |---|---|---|
-| `check` | `deck-builder-agent` | Validates; with `render: true` it also builds, renders and measures in one call. Also called by `deck-brand-agent` (its test-deck render), `deck-validator-agent` (to render when the main agent says its render is out of date) and the main agent (the review gate, and the loop itself below the delegation threshold). |
+| `check` | `deck-builder-agent` | Use `spine: true` for a draft. With `render: true` and optional `preview: true` it also builds, renders and measures in one call. Also called by `deck-brand-agent` (its test-deck render), `deck-validator-agent` (to render when the main agent says its render is out of date) and the main agent (the review gate, and the loop itself below the delegation threshold). |
 | `build` | `deck-builder-agent` | Bulk runs only (`data`, one deck per row). The normal loop uses `check` with `render: true`, which builds internally. |
 | `brand_show` | `deck-builder-agent` | Layouts, fields and budgets to write to, read first. Also called by `deck-brand-agent` (the report's summary), `deck-validator-agent` (budgets and voice rules) and the main agent. |
 | `brand_check` | `deck-brand-agent` | Must pass before any deck uses the kit. Also called by `deck-validator-agent`, read-only, for the kit's accessibility warnings. |

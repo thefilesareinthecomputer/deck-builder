@@ -29,7 +29,7 @@ BULLET_HANG = 0.375  # inches: the master's first-level bullet indent, which eve
 CODE_PAD_X, CODE_PAD_Y = 0.25, 0.18  # inches: the code panel's text insets
 CODE_PITCH = 1.2  # a code line's height as a multiple of its size, set exactly so lines and bands line up
 CODE_EM = 0.602  # a monospace character's width in ems: Menlo's, the widest of the default code fonts
-CODE_RADIUS = 0.12  # inches: the code panel's corner radius
+PANEL_RADIUS = 0.12  # inches: corner radius for code, cards and comparisons
 
 
 @dataclass(frozen=True)
@@ -79,11 +79,13 @@ class Style:
     ramp_floor: int = 60  # the lightest tint in the primary ramp; brand init computes it from the brand's colors
     code_theme: str = "light"  # light: code on the surface color | dark: light code on the ink color
     on_primary: str = "bg1"  # theme color (bg1 or tx1) for text/icons on a primary-color fill
-    section_kicker: str = "accent2"  # theme color for the section slide's kicker on the primary fill
+    section_kicker: str = "accent2"
+    dark: bool = False
 
     @classmethod
     def from_meta(cls, gen: dict[str, Any]) -> Style:
-        return cls(takeaway=str(gen.get("takeaway", "band")),
+        return cls(dark=gen.get("theme") == "dark",
+                   takeaway=str(gen.get("takeaway", "band")),
                    icon_tile=str((gen.get("icons") or {}).get("tile", "none")),
                    band_label=str((gen.get("bands") or {}).get("label_shape", "parallelogram")),
                    process_icons=bool((gen.get("process") or {}).get("icons", False)),
@@ -206,6 +208,8 @@ def _takeaway(g: Grid, style: str = "band", on_primary: str = "bg1") -> PH:
 def _defs(g: Grid, s: Scale, body_anchor: str, big_number: str, mode: str = "projected",
           designed: bool = False, style: Style | None = None) -> dict[str, LayoutDef]:
     st = style or Style()
+    canvas = "bg1" if st.dark else "tx2"
+    headline = "tx1" if st.dark else st.on_primary
     mid = g.h * 0.36
     two = g.cols(2)
     three = g.cols(3)
@@ -220,21 +224,27 @@ def _defs(g: Grid, s: Scale, body_anchor: str, big_number: str, mode: str = "pro
     d: dict[str, LayoutDef] = {}
 
     def add(ld: LayoutDef) -> None:
+        if st.dark:
+            for ph in ld.phs:
+                if ph.field == "title" and ph.y == TITLE_Y:
+                    ph.color = "tx1"
+                if ph.field == "takeaway" and ph.fill:
+                    ph.color, ph.fill = "tx1", "bg2"
         d[ld.key] = ld
 
-    def rule(x: float, y: float, on_primary_bg: bool = False) -> Decor:
-        return Decor(x, y, RULE_W, RULE_H, st.section_kicker if on_primary_bg else "accent2")
+    def rule(x: float, y: float, on_divider: bool = False) -> Decor:
+        return Decor(x, y, RULE_W, RULE_H, st.section_kicker if on_divider else "accent2")
 
     add(LayoutDef("title", "Title", "Opening slide: deck title and subtitle", [
-        PH("title", "title", 0, g.m, mid - 0.6, g.cw, 1.7, size=44, anchor="b", bold=True, color=st.on_primary,
+        PH("title", "title", 0, g.m, mid - 0.6, g.cw, 1.7, size=44, anchor="b", bold=True, color=headline,
            required=True),
-        PH("subtitle", "body", 1, g.m, mid + 1.45, g.cw, 1.0, size=s.subtitle, color=st.on_primary),
-    ], background="tx2", hide_master=True, decor=[rule(g.m + 0.1, mid + 1.25, True)]))
+        PH("subtitle", "body", 1, g.m, mid + 1.58, g.cw, 1.0, size=s.subtitle, color=headline),
+    ], background=canvas, hide_master=True, decor=[rule(g.m + 0.1, mid + 1.29, True)]))
     add(LayoutDef("section", "Section", "Divider between parts of the deck", [
         PH("kicker", "body", 1, g.m, mid - 0.2, g.cw, 0.5, size=18, bold=True, color=st.section_kicker),
-        PH("title", "title", 0, g.m, mid + 0.35, g.cw, 1.4, size=40, anchor="t", bold=True, color=st.on_primary,
+        PH("title", "title", 0, g.m, mid + 0.35, g.cw, 1.4, size=40, anchor="t", bold=True, color=headline,
            required=True),
-    ], background="tx2", hide_master=True, decor=[rule(g.m + 0.1, mid - 0.45, True)]))
+    ], background=canvas, hide_master=True, decor=[rule(g.m + 0.1, mid - 0.45, True)]))
     add(LayoutDef("content", "Content", "A title and a short bulleted list", [
         _title(g, s),
         PH("body", "body", 1, g.m, BODY_Y, measure, single_h, size=s.body, bullets=True, anchor=single, lift=lift),
@@ -242,11 +252,12 @@ def _defs(g: Grid, s: Scale, body_anchor: str, big_number: str, mode: str = "pro
     ]))
     add(LayoutDef("closing", "Closing", "Last slide: a thank-you or call to action and contact line", [
         PH("title", "title", 0, g.m, mid - 0.6, g.cw, 1.7, size=40, anchor="b", align="ctr", bold=True,
-           color=st.on_primary, required=True),
-        PH("subtitle", "body", 1, g.m, mid + 1.45, g.cw, 1.0, size=s.subtitle, align="ctr", color=st.on_primary),
-    ], background="tx2", hide_master=True, decor=[rule((g.w - RULE_W) / 2, mid + 1.25, True)]))
+           color=headline, required=True),
+        PH("subtitle", "body", 1, g.m, mid + 1.58, g.cw, 1.0, size=s.subtitle, align="ctr", color=headline),
+    ], background=canvas, hide_master=True, decor=[rule((g.w - RULE_W) / 2, mid + 1.29, True)]))
     gutter = two[1][0] - (two[0][0] + two[0][1])
-    divider = Decor(two[0][0] + two[0][1] + gutter / 2 - 0.007, BODY_Y + 0.1, 0.014, single_h - 0.2, "tx1@20")
+    divider = Decor(two[0][0] + two[0][1] + gutter / 2 - 0.007, BODY_Y + 0.1, 0.014, single_h - 0.2,
+                    "tx1~20" if st.dark else "tx1@20")
     add(LayoutDef("two-col", "Two Column", "Two lists side by side, such as before and after", [
         _title(g, s),
         PH("left", "body", 1, two[0][0], BODY_Y, two[0][1] - 0.2, single_h, size=s.two_col, bullets=True,
@@ -259,8 +270,8 @@ def _defs(g: Grid, s: Scale, body_anchor: str, big_number: str, mode: str = "pro
         add(LayoutDef("big-number", "Big Number", "One number that makes the point, with a caption", [
             PH("number", "title", 0, g.m, 1.0, g.cw, 3.0, size=s.big_number, anchor="b", bold=True,
                color=st.section_kicker, required=True),
-            PH("caption", "body", 1, g.m, 4.45, g.cw, 1.3, size=28, color=st.on_primary, required=True),
-        ], heading="number", background="tx2", hide_master=True, decor=[rule(g.m + 0.1, 4.2, True)]))
+            PH("caption", "body", 1, g.m, 4.45, g.cw, 1.3, size=28, color=headline, required=True),
+        ], heading="number", background=canvas, hide_master=True, decor=[rule(g.m + 0.1, 4.2, True)]))
     else:
         add(LayoutDef("big-number", "Big Number", "One number that makes the point, with a caption", [
             PH("number", "title", 0, g.m, 1.0, g.cw, 3.0, size=s.big_number, anchor="b", bold=True, color="tx2",
@@ -325,7 +336,7 @@ def _defs(g: Grid, s: Scale, body_anchor: str, big_number: str, mode: str = "pro
                   "compare or a before and after", pair))
     icon_row = [_title(g, s)]
     icon_decor: list[Decor] = []
-    icon, icon_y = 1.1, BODY_Y + 0.8
+    icon, icon_y = 1.2, BODY_Y + 0.65
     for i, (x, w) in enumerate(three, start=1):
         cx, cy = x + w / 2, icon_y + icon / 2
         if st.icon_tile in ("square", "circle"):  # a primary tile with the icon drawn white on it
@@ -336,7 +347,7 @@ def _defs(g: Grid, s: Scale, body_anchor: str, big_number: str, mode: str = "pro
         else:
             icon_row.append(PH(f"icon{i}", "pic", 8 + 2 * i, cx - icon / 2, icon_y, icon, icon, required=i == 1,
                                icon=True))
-        icon_row.append(PH(f"text{i}", "body", 9 + 2 * i, x + 0.15, icon_y + icon + 0.3, w - 0.3,
+        icon_row.append(PH(f"text{i}", "body", 9 + 2 * i, x + 0.15, icon_y + icon + 0.26, w - 0.3,
                            g.body_h - icon - 1.15, size=s.icon_text, align="ctr"))
     add(LayoutDef("icon-row", "Icon Row", "Three icons, each with a short line of text", icon_row,
                   decor=icon_decor))
@@ -358,7 +369,7 @@ def _defs(g: Grid, s: Scale, body_anchor: str, big_number: str, mode: str = "pro
         code_panel(2, g.m + split + 0.2, g.cw - split - 0.2, g.body_h),
     ]))
     panel_h = g.body_h - 0.6
-    panels = [Decor(x, BODY_Y, w, panel_h, "bg2") for x, w in two]
+    panels = [Decor(x, BODY_Y, w, panel_h, "bg2", "roundRect") for x, w in two]
     logo_h = LOGO_SLOT_H if designed else 0.0  # the designed set gives each panel an optional logo slot
     comparison = [
         _title(g, s),
@@ -411,7 +422,7 @@ def ramp(n: int, floor: int = 60) -> list[str]:
 
 CARD_GAP, CARD_LABEL_H = 0.25, 0.62
 CARDS, STEPS, BANDS = (2, 3, 4, 5), (3, 4, 5, 6), (2, 3, 4)  # the designed set's counts
-TILE, TILE_ICON = 1.3, 0.75  # an icon tile and the white icon on it
+TILE, TILE_ICON = 1.3, 0.84  # an icon tile and the white icon on it
 STEP_ICON = 0.6  # a white icon inside a process chevron
 LOGO_SHARE = 0.6  # a transparent image (a logo) takes at most this share of a large picture box
 IMAGE_BAND_OPACITY = 65  # percent: the ink band under image-full's title; keeps white text at 4.5:1 on most photos
@@ -429,16 +440,16 @@ def _cards(g: Grid, s: Scale, n: int, st: Style) -> LayoutDef:
     phs, decor = [_title(g, s)], []
     top, bottom = BODY_Y, BODY_END
     text = s.icon_text
-    icon_s = 0.55
+    icon_s = 0.72
     for i, ((x, w), fill) in enumerate(zip(g.cols(n, CARD_GAP), ramp(n, st.ramp_floor), strict=True), start=1):
-        decor.append(Decor(x, top, w, bottom - top, "bg2"))  # no rule above the footer: it's optional
+        decor.append(Decor(x, top, w, bottom - top, "bg2", "roundRect"))
         base = 30 + 10 * i
         phs.append(PH(f"label{i}", "body", base, x, top, w, CARD_LABEL_H, size=s.two_col, anchor="ctr",
                       align="ctr", bold=True, color=st.on_primary, fill=fill, inset=0.12, required=True))
-        phs.append(PH(f"icon{i}", "pic", base + 4, x + 0.2, top + CARD_LABEL_H + 0.16, icon_s, icon_s,
+        phs.append(PH(f"icon{i}", "pic", base + 4, x + (w - icon_s) / 2, top + CARD_LABEL_H + 0.16, icon_s, icon_s,
                       icon=True, color="tx2"))
         phs.append(PH(f"lead{i}", "body", base + 3, x + 0.2, top + CARD_LABEL_H + 0.18, w - 0.4, 0.55,
-                      size=text, bold=True, color="tx1"))
+                      size=text, bold=True, color="tx1", align="ctr"))
         phs.append(PH(f"body{i}", "body", base + 1, x + 0.2, top + CARD_LABEL_H + 0.2, w - 0.4,
                       bottom - top - CARD_LABEL_H - 1.25, size=text, bullets=True, required=True,
                       emphasis=_emphasis(st)))

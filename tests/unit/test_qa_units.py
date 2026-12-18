@@ -79,10 +79,12 @@ def test_stale_build_is_quiet_without_a_manifest_or_path():
     assert stale_build_check(Path("x.pptx"), {"input": {}}) == []
 
 
-def test_auto_backend_prefers_libreoffice_over_unverified_powerpoint(monkeypatch):
+def test_auto_backend_prefers_powerpoint_when_both_installed(monkeypatch):
     monkeypatch.setattr(backends.tools, "soffice", lambda: "/usr/bin/soffice")
     monkeypatch.setattr(backends.tools, "powerpoint", lambda: True)
-    assert backends.choose("auto") == "libreoffice"
+    assert backends.choose("auto") == "powerpoint"
+    assert backends.choose("powerpoint") == "powerpoint"
+    assert backends.choose("libreoffice") == "libreoffice"
 
 
 def test_a_silent_libreoffice_failure_names_its_exit_code_and_the_next_step(monkeypatch, tmp_path):
@@ -101,6 +103,7 @@ def test_auto_backend_falls_back_to_powerpoint_without_libreoffice(monkeypatch):
     monkeypatch.setattr(backends.tools, "soffice", lambda: None)
     monkeypatch.setattr(backends.tools, "powerpoint", lambda: True)
     assert backends.choose("auto") == "powerpoint"
+    assert backends.choose("powerpoint") == "powerpoint"
 
 
 class FakeProc:

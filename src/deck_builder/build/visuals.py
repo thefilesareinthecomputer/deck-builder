@@ -19,7 +19,7 @@ from pptx.util import Emu, Pt
 
 from deck_builder import highlight
 from deck_builder.brand.kit import contrast
-from deck_builder.brand.layouts import CODE_EM, CODE_PITCH, CODE_RADIUS
+from deck_builder.brand.layouts import CODE_EM, CODE_PITCH, PANEL_RADIUS
 from deck_builder.brand.registry import Brand
 from deck_builder.build.text import CODE_FONT_DEFAULT, add_runs, mono
 from deck_builder.model import Chart, Code, Table
@@ -298,8 +298,43 @@ def column_widths(spec: Table, total: int, font_size: float = 14) -> list[int]:
     return widths
 
 
+def _wrapped_lines(text: str, col_width_pt: float, font_size_pt: float) -> int:
+    """A rough estimate of how many lines a cell's text wraps to at a column width, word by word: no
+    real font metrics at check time, so an average glyph is taken as CHAR_EM of the font size wide."""
+    if not text or col_width_pt <= 0:
+        return 1
+    per_line = max(1, int(col_width_pt / (font_size_pt * CHAR_EM)))
+    lines, used = 1, 0
+    for word in text.split():
+        need = len(word) if used == 0 else used + 1 + len(word)
+        if need <= per_line or used == 0:
+            used = need
+        else:
+            lines, used = lines + 1, len(word)
+    return lines
+
+
+def table_spacing(spec: Table, width: int, height_pt: float, tok: dict[str, Any]) -> tuple[float, float]:
+    """Minimum row height and estimated total in points. Share spare space after reserving wrapped rows."""
+    from deck_builder.validate import plain
+
+    size = max(tok["font_size"], tok["header_font_size"])
+    base = tok.get("row_height", size * tok["row_height_factor"])
+    widths = [(w - CELL_PAD_EMU) / 12700 for w in column_widths(spec, width, size)]
+    heights = []
+    for row in [spec.header, *spec.rows]:
+        lines = max(_wrapped_lines(plain(c), w, size) for c, w in zip(row, widths, strict=True))
+        heights.append(lines * size * 1.2 + 7.2)
+    if "max_row_height_factor" in tok and "row_height" not in tok:
+        spare = height_pt - sum(max(base, h) for h in heights)
+        base += max(0, min(spare / len(heights), size * tok["max_row_height_factor"] - base))
+    # Compare at the precision of the template, so a fractional row cannot cause a false overflow.
+    return base, round(sum(max(base, h) for h in heights) * 12700) / 12700
+
+
 def fill_table(slide: Any, ph: Any, spec: Table, brand: Brand) -> Any:
     """A native table in the placeholder: fills, fonts and status dots from tokens.yaml table, with alt text."""
+    height_pt = ph.height / 12700
     nrows, ncols = len(spec.rows) + 1, len(spec.header)
     if hasattr(ph, "insert_table"):
         frame = ph.insert_table(nrows, ncols)
@@ -310,7 +345,7 @@ def fill_table(slide: Any, ph: Any, spec: Table, brand: Brand) -> Any:
     table.horz_banding = False  # only the token fills band rows; the default style's bands don't
     tok = {**TABLE_DEFAULTS, **(brand.tokens.get("table") or {})}
     code_font = (brand.tokens.get("text") or {}).get("code_font", CODE_FONT_DEFAULT)
-    row_h = Pt(tok.get("row_height", max(tok["font_size"], tok["header_font_size"]) * tok["row_height_factor"]))
+    row_h = Pt(table_spacing(spec, frame.width, height_pt, tok)[0])
     for r in range(nrows):
         table.rows[r].height = row_h
     frame.height = row_h * nrows
@@ -447,7 +482,7 @@ def fill_code(slide: Any, ph: Any, code: Code, brand: Brand, code_font: str) -> 
         h = min(ph.height, first + len(code.lines) * pitch + box.bottom)
         ph.left, ph.top, ph.width, ph.height = x, y, w, h  # every coordinate, or the inherited ones are lost
         shape = _bare_shape(slide, ph, MSO_SHAPE.ROUNDED_RECTANGLE, f"Code panel {idx}", y, h, panel)
-        shape.adjustments[0] = CODE_RADIUS * 914400 / min(w, h)
+        shape.adjustments[0] = PANEL_RADIUS * 914400 / min(w, h)
 
     def line(p: Any, runs: list[tuple[str, str]], color: RGBColor | None = None) -> None:
         if not box.exact:

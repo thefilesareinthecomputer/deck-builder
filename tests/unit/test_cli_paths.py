@@ -173,3 +173,75 @@ def test_stage_copies_inputs_and_returns_deck_md_refs(ws, tmp_path, capsys):
     assert out["staged"][0]["kind"] == "screenshot"
     assert out["staged"][0]["ref"] == "assets/screenshots/screen.png"
     assert (ws / "decks" / "q4-plan" / "assets" / "screenshots" / "screen.png").is_file()
+
+
+def test_project_remembers_workspace_and_deck_names_from_subfolders(tmp_path, capsys, monkeypatch):
+    assert main(["project", "init", "--dir", str(tmp_path), "--workspace", "presentations"]) == 0
+    capsys.readouterr()
+    monkeypatch.chdir(tmp_path / "presentations")
+    assert main(["deck", "new", "brief", "--title", "Decision: North"]) == 0
+    capsys.readouterr()
+    assert main(["project", "paths", "--json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert "brief" in info["deck_names"]
+    assert main(["deck", "check", "brief", "--spine", "--json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["spine"][0]["title"] == "Decision: North"
+    assert out["spine"][0]["layout"] == "title"
+    assert not list(Path("out").glob("*.pptx"))
+    assert main(["build", "brief", "--json"]) == 0
+    assert Path(json.loads(capsys.readouterr().out)["output"]) == Path.cwd() / "out" / "brief.pptx"
+
+
+def test_slug_cannot_hide_ambiguous_sources(ws, capsys):
+    root = ws / "decks" / "review"
+    root.mkdir()
+    for name in ("deck.csv", "deck.md"):
+        (root / name).touch()
+    for cmd in ("paths", "check", "build"):
+        code, out = cli_json(ws, cmd, "review", capsys=capsys)
+        assert code == 2 and out["code"] == "AMBIGUOUS_DECK"
+
+
+def test_token_only_change_requires_visual_review(ws, capsys):
+    import yaml
+
+    deck = write_deck(ws, GOOD)
+    code, first = cli_json(ws, "build", str(deck), capsys=capsys)
+    assert code == 0
+    path = ws / "brands" / "stock" / "tokens.yaml"
+    tokens = yaml.safe_load(path.read_text())
+    tokens["table"]["header_fill"] = "ink"
+    path.write_text(yaml.safe_dump(tokens))
+    code, second = cli_json(ws, "build", str(deck), capsys=capsys)
+    assert code == 0 and second["changed_slides"] == first["changed_slides"]
+
+
+def test_project_deck_and_output_roots_are_shared_by_commands(ws, capsys):
+    cfg = ws / "deck-builder.toml"
+    cfg.write_text('decks_dir = "briefs"\noutput_dir = "delivery"\n' + cfg.read_text())
+    code, created = cli_json(ws, "deck", "new", "forecast", capsys=capsys)
+    assert code == 0 and Path(created["dir"]) == ws / "briefs" / "forecast"
+    code, built = cli_json(ws, "deck", "build", "forecast", capsys=capsys)
+    assert code == 0 and Path(built["output"]) == ws / "delivery" / "forecast.pptx"
+    code, paths = cli_json(ws, "paths", "forecast", capsys=capsys)
+    assert paths["deck"]["outputs"]["pptx"]["path"] == built["output"]
+    cfg.write_text(cfg.read_text().replace('"delivery"', '"../delivery"'))
+    code, error = cli_json(ws, "paths", capsys=capsys)
+    assert code == 2 and "output_dir" in error["error"]
+
+
+def test_paths_refuses_to_guess_output_for_unreadable_source(ws, capsys):
+    deck = write_deck(ws, GOOD)
+    deck.write_bytes(b"\xffbroken")
+    code, out = cli_json(ws, "project", "paths", str(deck), capsys=capsys)
+    assert code == 2 and out["error"]
+
+
+def test_spine_marks_sources_only_on_the_slide_with_the_note(ws, capsys):
+    deck = write_deck(ws, GOOD)
+    code, out = cli_json(ws, "deck", "check", str(deck), "--spine", capsys=capsys)
+    assert code == 0
+    assert [s["source_note"] for s in out["spine"][:3]] == [False, True, False]
+    code, out = cli_json(ws, "check", str(deck), "--spine", "--render", capsys=capsys)
+    assert code == 2 and "Drop --render" in out["error"]

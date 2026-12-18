@@ -31,6 +31,9 @@ deck's folder name.
 
 - Inside the deck-builder clone, run the CLI as `uv run deck-builder`; elsewhere it's `deck-builder`
   (installed with `uv tool install`). Below, `db` stands for whichever applies.
+- Run `db project paths --json` from the project. Reuse the resolved config, deck names, input
+  and output roots. Substitute them for the default paths below. For a new project without its
+  own config, use `deck-onboard` once. `db paths <name>` resolves a specific deck and its outputs.
 - `db brand list` shows the brands. If it reports no config, run the `deck-onboard` skill first. When
   the user names no brand and more than one is listed, ask which.
 - `db <command> --help` lists every flag a command takes; this skill names only the ones the loop uses.
@@ -94,7 +97,10 @@ db check <deck> --render --json     # validate; with no errors, also build, rend
 db explain <CODE>                   # cause and fix for any issue code
 ```
 
-1. **Storyline first.** Slide titles only, one takeaway each. At AGENTS.md's delegation
+1. **Storyline first.** Pair each Markdown heading with a layout and the evidence it needs.
+   Apply the spine review in `docs review` before writing body copy. Keep a number only if its
+   comparison changes the decision or how the reader understands the result. For an existing
+   draft, `db deck check <name> --spine` shows the order without rendering. At AGENTS.md's delegation
    threshold, or for anything client-facing, get the user's OK before writing slides.
 2. **Layout first, then the words.** Choose each slide's layout from how much its point needs to
    say and the budgets in `brand show`, then write full sentences into it by `docs voice`. Choose

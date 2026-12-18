@@ -4,14 +4,19 @@
 # Unverified against current PowerPoint; that's what this is for. Report what it prints.
 set -euo pipefail
 
+[[ $# == 1 && -f "$1" ]] || { echo "Usage: $0 path/to/example.pptx" >&2; exit 2; }
+for tool in pdfinfo pdffonts; do
+  command -v "$tool" >/dev/null || { echo "FAIL: install poppler for $tool" >&2; exit 2; }
+done
 DECK="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 APP="/Applications/Microsoft PowerPoint.app"
 BOX="$HOME/Library/Containers/com.microsoft.Powerpoint/Data/deck-builder-probe"
 
 [ -d "$APP" ] || { echo "FAIL: PowerPoint not found at $APP"; exit 2; }
 mkdir -p "$BOX"
+BOX=$(mktemp -d "$BOX/run.XXXXXX")
 cp "$DECK" "$BOX/probe.pptx"
-rm -f "$BOX/probe.pdf"
+
 
 WAS_RUNNING=$(osascript -e 'application "Microsoft PowerPoint" is running')
 echo "PowerPoint already running: $WAS_RUNNING"
@@ -44,11 +49,16 @@ case "$OUT" in
   *-1743*) echo "FAIL: Automation permission denied. System Settings > Privacy & Security > Automation, allow this terminal to control Microsoft PowerPoint." ;;
 esac
 
-if [ -f "$BOX/probe.pdf" ]; then
-  echo "PDF written: $BOX/probe.pdf"
-  command -v pdfinfo >/dev/null && pdfinfo "$BOX/probe.pdf" | grep -E "Pages|Producer"
-  command -v pdffonts >/dev/null && pdffonts "$BOX/probe.pdf"
-else
-  echo "FAIL: no PDF produced"
-fi
-echo "Also note: did any window or dialog appear on screen? (spec 9.2)"
+[[ "$RC" == 0 && -s "$BOX/probe.pdf" ]] || {
+  echo "FAIL: export failed. Check the PowerPoint messages above and any open dialog." >&2
+  exit 1
+}
+echo "PDF written: $BOX/probe.pdf"
+PAGES=$(pdfinfo "$BOX/probe.pdf" | awk '/^Pages:/ {print $2}')
+[[ "$PAGES" =~ ^[1-9][0-9]*$ && "$OUT" == "slides=$PAGES" ]] || {
+  echo "FAIL: PDF pages=$PAGES, PowerPoint reported $OUT. Inspect the exported slides." >&2
+  exit 1
+}
+echo "Pages: $PAGES"
+pdffonts "$BOX/probe.pdf"
+echo "Confirm the original slide count, absence of dialogs and final application state."

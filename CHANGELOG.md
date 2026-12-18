@@ -6,6 +6,12 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- A [PowerPoint compatibility test sequence](docs/powerpoint-compatibility.md) prepares isolated example decks and checks native PDF export and page counts.
+
+- Grouped `project` and `deck` help keeps the short commands available. Projects remember their workspace and optional deck and output directories. `paths` lists available decks and the bundled font directory.
+- `check --spine` lists titles, layouts and source-note presence before building. MCP `check` and `render` can include a contact sheet with `preview: true`.
+- Per-layout heading and usage overrides, four local Carlito faces and 38 new starter icons bring the library to 50.
+
 - `deck-builder paths [deck]` prints the resolved workspace and per-deck input (`source/`), staging (`deck.md`, `assets/`, `assets/screenshots/`, `notes.md`, `scratch/`), and output (`.pptx`, `.manifest.json`, `.render/`) paths with `[exists]`/`[missing]` status in text and `--json`.
 - `deck-builder new <name>` scaffolds a clean deck folder (`source/`, `assets/`, `assets/screenshots/`, and a valid starter `deck.md`), and `deck-builder stage <deck> <files...>` copies user inputs into `source/`, `assets/`, or `assets/screenshots/` without modifying originals and returns the exact `deck.md` reference.
 - `deck-builder check <deck> --render -o/--output <path>` directs the built `.pptx`, manifest, and `.render/` folder to `<path>` in one step.
@@ -18,6 +24,11 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
+- Automatic rendering prefers PowerPoint for Mac when installed. Select LibreOffice explicitly to keep using it. The manifest now tracks brand metadata and styling tokens so a kit edit triggers visual review.
+
+- Generated dark kits keep the background on title, section and closing slides. Headings use ink, and short rules and section labels carry the accent. Light kits keep their primary-color dividers.
+- Generated kits center larger card icons and lead lines, round card and comparison panels, give chart bars more space and expand short table rows within the available height.
+
 - LibreOffice renders reuse a cached profile under `workspace/.cache/lo-profile` with a lockfile fallback to a throwaway profile when concurrent renders run.
 - `--json` output on `check`, `build`, `new`, `stage`, and coded errors includes an actionable `next` hint.
 - The review gate in `.claude/skills/deck-builder/SKILL.md` and `.claude/agents/deck-validator-agent.md` uses `changed_slides` from `check --render`, and `docs voice` and `docs story` include concrete before/after natural-phrasing rewrites and the 4-beat slide information-flow guide.
@@ -26,6 +37,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Fixed
 
 - `import` points an image cue (`SCREENSHOT:` or `DIAGRAM:` in the notes) at the file it copied into `assets/` when the slide has one cue and shows one image. The cue used to keep its original path, so `check` counted the image twice and warned `IMAGE_NO_SLOT` on a slide that showed it. Where the match isn't clear (more than one cue or image, or a cue on a slide with no image), the cues stay as written and `import-report.md` lists them with what to do. `explain IMAGE_NO_SLOT` covers a cue that names a shown image by another path.
+
+### Upgrading from 0.3.1
+
+To preview the new layouts, run `deck-builder brand copy <slug> <slug>-next` and then `deck-builder brand init <slug>-next --force`. Regeneration backs up the kit and replaces its template and tuned budgets. Rebuild decks to see the changes.
 
 ## 0.3.1 - 2026-12-16
 

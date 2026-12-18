@@ -80,3 +80,18 @@ def test_a_recolored_icon_is_cached_and_a_failed_write_leaves_no_temp_file(tmp_p
     with pytest.raises(OSError, match="No space left"):
         recolor_icon(icon, "B91C1C", cache)
     assert sorted(p.name for p in cache.iterdir()) == [first.name]
+
+
+def test_local_starter_art_and_font_resources_are_complete():
+    from deck_builder.validate import STARTER_ICONS, starter_icons
+
+    names = starter_icons()
+    assert len(names) == 50
+    assert {"target", "warehouse", "calendar", "trend", "cost"} <= set(names)
+    for name in names:
+        with Image.open(STARTER_ICONS / f"{name}.png") as icon:
+            assert icon.getchannel("A").getextrema() == (0, 255)
+    fonts = STARTER_ICONS.parent / "fonts"
+    assert "Carlito" in (fonts / "OFL.txt").read_text()
+    assert {p.stem for p in fonts.glob("*.ttf")} == {
+        "Carlito-Regular", "Carlito-Bold", "Carlito-Italic", "Carlito-BoldItalic"}
