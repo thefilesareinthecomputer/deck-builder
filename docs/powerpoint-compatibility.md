@@ -128,7 +128,8 @@ Do not publish, merge, tag or change the version as part of this test.
 
 ## Latest native result
 
-**Blocked before launch on 0.3.2.dev1.** The first Mac trial built all eight decks.
-The operating system denied creation of the probe directory inside the application
-container. The exact cause is unknown. Export and visual review remain pending
-a rerun using the project staging folder.
+**Native PDF export remains unverified.** All eight examples built. Project staging
+resolved the initial container access error. After the user granted access, How It Works
+opened without a repair prompt and PowerPoint reported all 15 slides. Automation
+returned success but produced no PDF. The other seven opens, editability, font checks
+and native previews remain unverified. Use LibreOffice for previews in this release.

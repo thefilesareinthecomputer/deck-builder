@@ -328,6 +328,8 @@ def render_backend(checks: list[Check], requested: str = "auto") -> str | None:
     status = {c.name: c.status for c in checks}
     if status.get("poppler") != "ok":
         return None
+    if requested != "powerpoint" and status.get("libreoffice") == "ok":
+        return "libreoffice"
     if requested != "libreoffice" and status.get("powerpoint") in ("ok", "unverified"):
         return "powerpoint"
-    return "libreoffice" if requested != "powerpoint" and status.get("libreoffice") == "ok" else None
+    return None

@@ -34,8 +34,8 @@ command for anything missing and wait for the user to run it or approve it. What
 | Tool | Needed for |
 |---|---|
 | poppler | Rendering and overflow measurement |
-| LibreOffice | Open-source fallback or explicit choice |
-| Microsoft PowerPoint | Preferred by `auto` on Mac when installed. Still unverified |
+| LibreOffice | Preferred by `auto` for rendering |
+| Microsoft PowerPoint | Mac fallback. Native PDF export remains unverified |
 
 Building and checking decks needs none of these. Without poppler and a renderer, the user can
 build but not see renders.

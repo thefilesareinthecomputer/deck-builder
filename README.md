@@ -47,7 +47,7 @@ Install a release, pinned to its tag, so `deck-builder` is on your PATH for you 
 From GitHub, with no clone:
 
 ```bash
-V=0.3.1   # the release to install
+V=0.3.2   # the release to install
 uv tool install "git+https://github.com/thefilesareinthecomputer/deck-builder@v$V" \
   -c "https://raw.githubusercontent.com/thefilesareinthecomputer/deck-builder/v$V/constraints.txt"
 ```
@@ -55,7 +55,7 @@ uv tool install "git+https://github.com/thefilesareinthecomputer/deck-builder@v$
 From a clone, which stays on whatever branch it has checked out:
 
 ```bash
-V=0.3.1
+V=0.3.2
 c="$(mktemp)" && git -C <clone> fetch --tags \
   && git -C <clone> show "v$V:constraints.txt" > "$c" \
   && uv tool install --reinstall "git+file://<clone>@v$V" -c "$c"
@@ -90,7 +90,7 @@ deck-builder deck check forecast --spine
 deck-builder deck check forecast --render
 ```
 
-The spine lists each title, layout and presence of a source note. Read it before building. The render returns the PowerPoint, PDF, contact sheets and paths to changed or flagged slides. PowerPoint for Mac is preferred when installed and still marked unverified. Use `--backend libreoffice` to opt out or set `render.backend` once.
+The spine lists each title, layout and presence of a source note. Read it before building. The render returns the PowerPoint, PDF, contact sheets and paths to changed or flagged slides. Automatic previews prefer LibreOffice. PowerPoint for Mac is the fallback and can be selected with `--backend powerpoint`. Native PDF export can fail even when the deck opens. Building an editable presentation needs neither renderer.
 
 The short commands below remain supported. Claude Code's agents usually run these commands for you, but every one works by hand. The paths in the examples assume you are in the folder containing `deck-builder.toml`.
 

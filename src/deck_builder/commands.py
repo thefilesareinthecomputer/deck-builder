@@ -279,7 +279,7 @@ output_dir = "out"
 default_brand = "neutral"
 
 [render]
-backend = "auto"     # auto prefers PowerPoint for Mac, then LibreOffice
+backend = "auto"     # auto prefers LibreOffice, then PowerPoint for Mac
 dpi = 96
 contact_batch = 20   # slides per contact sheet
 """

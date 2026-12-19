@@ -170,7 +170,7 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p.add_argument("--trim", action="store_true", help="list the text budget issues as one row per field, most "
                    "over first: trim (doesn't fit its box) or fits (over a rough count only)")
     p.add_argument("--backend", choices=["auto", "powerpoint", "libreoffice"], default=None,
-                   help="only with --render: default from config: auto prefers PowerPoint for Mac, then LibreOffice")
+                   help="only with --render: default from config: auto prefers LibreOffice, then PowerPoint for Mac")
     p.add_argument("-o", "--output",
                    help="only with --render: the .pptx to write, or an existing folder to write it in "
                         "(the .render/ folder goes beside it)")
@@ -212,7 +212,7 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
             "slides to look at", commands.render_cmd)
     p.add_argument("pptx", help="a built .pptx (to build and render a deck in one step: check --render)")
     p.add_argument("--backend", choices=["auto", "powerpoint", "libreoffice"], default=None,
-                   help="default from config: auto prefers PowerPoint for Mac, then LibreOffice")
+                   help="default from config: auto prefers LibreOffice, then PowerPoint for Mac")
     p.add_argument("--slides", help="only these slide numbers, comma-separated; the other slides' PNGs from an "
                                     "earlier run stay, deck.pdf holds the whole deck and the contact sheets only "
                                     "these slides")

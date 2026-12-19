@@ -79,10 +79,10 @@ def test_stale_build_is_quiet_without_a_manifest_or_path():
     assert stale_build_check(Path("x.pptx"), {"input": {}}) == []
 
 
-def test_auto_backend_prefers_powerpoint_when_both_installed(monkeypatch):
+def test_auto_backend_prefers_libreoffice_when_both_installed(monkeypatch):
     monkeypatch.setattr(backends.tools, "soffice", lambda: "/usr/bin/soffice")
     monkeypatch.setattr(backends.tools, "powerpoint", lambda: True)
-    assert backends.choose("auto") == "powerpoint"
+    assert backends.choose("auto") == "libreoffice"
     assert backends.choose("powerpoint") == "powerpoint"
     assert backends.choose("libreoffice") == "libreoffice"
 

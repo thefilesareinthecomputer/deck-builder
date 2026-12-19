@@ -81,8 +81,8 @@ Before building, read the titles and layout choices in order. `deck check <name>
 source-only view of a draft. A source-note marker means that a nonempty source line exists.
 Check the actual evidence. There is no extra approval step for routine builds.
 
-Automatic rendering uses installed PowerPoint for Mac first, otherwise LibreOffice. Set
-`[render]` backend to `"libreoffice"` to opt out, or use `--backend libreoffice` for one run.
+Automatic rendering prefers LibreOffice, then PowerPoint for Mac. Native PDF export can fail
+even when the presentation opens. Use `--backend powerpoint` to test native rendering.
 Automation permission errors require a user decision. PowerPoint remains unverified.
 
 1. Pick a brand: `deck-builder brand list`, then `deck-builder brand show <slug>` (or `--compact` for a dense one-line-per-layout cheat sheet) for its layouts,
