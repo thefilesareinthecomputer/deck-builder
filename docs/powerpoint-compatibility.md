@@ -20,6 +20,9 @@ uv run --locked deck-builder --version
 uv run --locked deck-builder project doctor
 ```
 
+If uv rejects the pinned range, check `uv --version` against `[tool.uv]` in
+`pyproject.toml`. Use a compatible installation. Ask before changing installed tools.
+
 If PowerPoint or poppler is missing, report the missing prerequisite and mark native
 testing blocked. LibreOffice results cannot establish PowerPoint compatibility.
 Ask the user to save and close any open presentations before automation. Record
@@ -50,22 +53,39 @@ Run the following from the repository root, substituting the actual output direc
 Have someone observe the app during the probe. On failure, preserve the message,
 report the step and stop before further automation. Never accept a repair prompt.
 
+The probe defaults to the ignored `tasks/powerpoint/probe` folder. Set `PROBE_DIR`
+to choose another dedicated writable folder. Each probe uses a fresh subfolder.
+The engine normally stages in PowerPoint's app container. For this trial, explicitly
+set `DECK_BUILDER_POWERPOINT_DIR` for each render to use the same staging root as
+the probe. Keep this folder private and reserve it for these tests. Run one export
+at a time. The engine's lock protects only renders using the same directory.
+
 ```sh
 OUT='<absolute folder printed by the preparation script>'
-scripts/probe_powerpoint.sh "$OUT/how-it-works.pptx"
+PROBE_DIR="${PROBE_DIR:-$PWD/tasks/powerpoint/probe}"
+PROBE_DIR="$PROBE_DIR" scripts/probe_powerpoint.sh "$OUT/how-it-works.pptx"
 ```
+
+PowerPoint may ask for access to the staging folder. An unanswered dialog may
+look like a hang. Only the user can decide whether to allow access. Record any
+first-use prompt and repeat the probe in the same root to test whether the grant
+persists. If a prompt recurs, report unattended export as blocked. Do not assume
+the cause of a permission error or request Full Disk Access.
 
 The probe checks the PDF page count against PowerPoint's slide count and prints
 the fonts. Compare both counts to the number of entries in the adjacent build
-manifest's `slides` array. Confirm no dialog appeared and the app returned to its
-initial running state. If the probe passes, exercise the engine itself, one file at a time.
+manifest's `slides` array. Require a prompt-free probe and confirm the app
+returned to its initial running state. Then run the engine in the same shell.
+Stop if PowerPoint requests access again. The engine times out after 180 seconds
+if a dialog blocks automation.
 
 ```sh
 (
   set -eu
   for deck in "$OUT"/*.pptx; do
-    uv run --locked deck-builder --config "$OUT/../../deck-builder.toml" \
-      deck render "$deck" --backend powerpoint --json > "${deck%.pptx}.json"
+    DECK_BUILDER_POWERPOINT_DIR="${PROBE_DIR:?Set the probe folder first}" \
+      uv run --locked deck-builder --config "$OUT/../../deck-builder.toml" \
+        deck render "$deck" --backend powerpoint --json > "${deck%.pptx}.json"
   done
 )
 ```
@@ -108,4 +128,7 @@ Do not publish, merge, tag or change the version as part of this test.
 
 ## Latest native result
 
-Pending a run on PowerPoint for Mac.
+**Blocked before launch on 0.3.2.dev1.** The first Mac trial built all eight decks.
+The operating system denied creation of the probe directory inside the application
+container. The exact cause is unknown. Export and visual review remain pending
+a rerun using the project staging folder.

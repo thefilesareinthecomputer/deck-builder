@@ -34,5 +34,14 @@ def test_powerpoint_probe_checks_pdf(tmp_path, pages, status):
     deck = tmp_path / "example.pptx"
     deck.touch()
     env = dict(os.environ, HOME=str(tmp_path), PATH=f"{tmp_path}:/usr/bin:/bin", PAGES=str(pages))
-    result = subprocess.run(["bash", "-c", script, "probe", str(deck)], env=env, capture_output=True, text=True)
+    probe = tmp_path / "repo" / "scripts" / "probe_powerpoint.sh"
+    probe.parent.mkdir(parents=True)
+    probe.write_text(script)
+    stage = probe.parents[1] / "tasks" / "powerpoint" / "probe"
+    env.pop("PROBE_DIR", None)
+    if pages:
+        stage = tmp_path / "custom stage"
+        env["PROBE_DIR"] = str(stage)
+    result = subprocess.run(["bash", str(probe), str(deck)], cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert len(list(stage.glob("run.*/probe.pptx"))) == 1
     assert result.returncode == status, result.stdout + result.stderr

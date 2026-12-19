@@ -152,23 +152,44 @@ def _running() -> bool:
     return proc.stdout.strip() == "true"
 
 
-def powerpoint(pptx: Path, pdf: Path) -> None:
-    """Unverified on a real Mac until scripts/probe_powerpoint.sh passes; callers flag the result."""
-    PP_CONTAINER.mkdir(parents=True, exist_ok=True)
-    lock = PP_CONTAINER / ".lock"
+def _stage_error(stage: Path, error: OSError) -> EnvError:
+    return EnvError(f"Cannot stage the PowerPoint render in {stage}: {error.strerror or error}. "
+                    "Allow the app running this command to access the folder in Privacy & Security, "
+                    "or set DECK_BUILDER_POWERPOINT_DIR to a writable folder PowerPoint can open.")
+
+
+def _stage_lock(stage: Path) -> Path:
+    stage.mkdir(parents=True, exist_ok=True)
+    lock = stage / ".lock"
     try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        lock.touch(exist_ok=False)
     except FileExistsError as e:
         if time.time() - lock.stat().st_mtime < PP_TIMEOUT * 2:
             raise EnvError(f"another render is using PowerPoint (lock {lock}); try again shortly") from e
         lock.unlink()  # stale lock from a crashed run
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    os.close(fd)
+        lock.touch(exist_ok=False)
+    return lock
+
+
+def powerpoint(pptx: Path, pdf: Path) -> None:
+    """Unverified on a real Mac until scripts/probe_powerpoint.sh passes; callers flag the result."""
+    override = os.environ.get("DECK_BUILDER_POWERPOINT_DIR")
+    stage = Path(override).expanduser() if override else PP_CONTAINER
     try:
-        was_running = _running()
+        stage = stage.resolve()
+        lock = _stage_lock(stage)
+    except OSError as e:
+        raise _stage_error(stage, e) from e
+    try:
         stem = f"render-{os.getpid()}"
-        src, out = PP_CONTAINER / f"{stem}.pptx", PP_CONTAINER / f"{stem}.pdf"
-        shutil.copyfile(pptx, src)
+        src, out = stage / f"{stem}.pptx", stage / f"{stem}.pdf"
+        try:
+            shutil.copyfile(pptx, src)
+        except OSError as e:
+            if e.filename == str(pptx):
+                raise EnvError(f"Cannot read {pptx}: {e.strerror}. Check the input file and its permissions.") from e
+            raise _stage_error(stage, e) from e
+        was_running = _running()
         try:
             proc = subprocess.run(["osascript", "-", str(src), str(out)], input=APPLESCRIPT, capture_output=True,
                                   text=True, timeout=PP_TIMEOUT)

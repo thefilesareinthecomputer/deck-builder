@@ -24,6 +24,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
+- The PowerPoint probe stages in `tasks/powerpoint/probe` by default. Set `PROBE_DIR` for the probe or `DECK_BUILDER_POWERPOINT_DIR` for native renders to choose a dedicated folder. The renderer keeps its existing default.
+
 - Automatic rendering prefers PowerPoint for Mac when installed. Select LibreOffice explicitly to keep using it. The manifest now tracks brand metadata and styling tokens so a kit edit triggers visual review.
 
 - Generated dark kits keep the background on title, section and closing slides. Headings use ink, and short rules and section labels carry the accent. Light kits keep their primary-color dividers.

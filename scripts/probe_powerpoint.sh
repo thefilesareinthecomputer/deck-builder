@@ -10,13 +10,15 @@ for tool in pdfinfo pdffonts; do
 done
 DECK="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 APP="/Applications/Microsoft PowerPoint.app"
-BOX="$HOME/Library/Containers/com.microsoft.Powerpoint/Data/deck-builder-probe"
+BOX="${PROBE_DIR:-$(cd "$(dirname "$0")/.." && pwd)/tasks/powerpoint/probe}"
 
 [ -d "$APP" ] || { echo "FAIL: PowerPoint not found at $APP"; exit 2; }
-mkdir -p "$BOX"
-BOX=$(mktemp -d "$BOX/run.XXXXXX")
+if ! mkdir -p "$BOX" || ! RUN=$(cd "$BOX" && mktemp -d "$PWD/run.XXXXXX"); then
+  echo "FAIL: cannot stage in $BOX. Set PROBE_DIR to a writable folder PowerPoint can open." >&2
+  exit 1
+fi
+BOX="$RUN"
 cp "$DECK" "$BOX/probe.pptx"
-
 
 WAS_RUNNING=$(osascript -e 'application "Microsoft PowerPoint" is running')
 echo "PowerPoint already running: $WAS_RUNNING"
