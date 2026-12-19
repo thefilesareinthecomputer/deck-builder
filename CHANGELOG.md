@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## Unreleased
 
+### Fixed
+
+- The README's install-from-a-clone command works in zsh. It wrote the tag as `"v$V:constraints.txt"`, which zsh reads as `$V` with a `:c` modifier, so the command stopped with a git error and installed nothing. It now uses `${V}`, which bash and zsh read the same way.
+
 ## 0.3.3 - 2026-12-19
 
 ### Dependencies

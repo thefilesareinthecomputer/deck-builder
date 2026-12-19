@@ -57,7 +57,7 @@ From a clone, which stays on whatever branch it has checked out:
 ```bash
 V=0.3.3
 c="$(mktemp)" && git -C <clone> fetch --tags \
-  && git -C <clone> show "v$V:constraints.txt" > "$c" \
+  && git -C <clone> show "v${V}:constraints.txt" > "$c" \
   && uv tool install --reinstall "git+file://<clone>@v$V" -c "$c"
 ```
 
