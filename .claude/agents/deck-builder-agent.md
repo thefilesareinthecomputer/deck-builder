@@ -55,7 +55,9 @@ in your report.
    `voice` for how the text reads and `review` for what the validator judges the deck on; and read the
    source material and storyline. When you're given a
    `storyboard.md`, also call `docs` with topic `story`, which defines it. Each is read once.
-2. Write the deck to the approved storyline, following `docs design` and `docs voice`: pick each
+2. Pair the approved headings with their layouts first. Apply the spine questions in `docs review`
+   to the draft before writing body copy. Keep numbers that affect the decision, with a comparison,
+   period and source. Report any missing support. Write the deck to the approved storyline, following `docs design` and `docs voice`: pick each
    slide's layout from how much its point needs to say (the table in `docs design`), then write full
    sentences into it. Each title is a sentence that states the point, a projected slide has four
    bullets or fewer, and the chart and table slides that need one get a `takeaway:`. Where the
@@ -73,11 +75,11 @@ in your report.
    `docs review` and fix what it finds, so the file you write holds the final wording and passes
    review the first time. `PROSE_TELL` finds only the countable tells, so a clean `check` isn't a
    clean read.
-3. `check` with the deck's path and `render: true`. It validates first and returns the same issues a
+3. `check` with the deck's path and `render: true`. Add `preview: true` for the first contact sheet inline. It validates first and returns the same issues a
    plain `check` does; when there are no errors it also builds, renders and measures. Fix every issue
    by its code, all in one turn (several Edits at once, or one Write when most slides change);
    `explain` with a code gives the cause and fix. When it rendered, read the `contact_sheets` and the
-   PNGs for `flagged_slides` only (`render_dir`/`slide-NN.png`), and fix what they show the same way.
+   PNGs in `review_pngs`, and fix what they show the same way.
 4. Run step 3 once more when you changed the deck. That run is the last: fix nothing after it and
    don't open its renders; list what's left, with its `flagged_slides`, in your report, so the render the main agent and the validator use is current.
    When the main agent sends you findings to fix, fix them and run `check` with `render: true` once,

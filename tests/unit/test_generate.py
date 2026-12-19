@@ -335,6 +335,7 @@ def test_tables_have_rules_and_content_led_column_widths(ws, capsys, tmp_path):
     code, out = cli_json(ws, "build", str(deck), capsys=capsys)
     assert code == 0, out["issues"]
     frame = next(s for s in Presentation(out["output"]).slides[0].shapes if s.has_table)
+    assert frame.table.rows[0].height > tokens["table"]["font_size"] * 2 * 12700
     wide, narrow = (col.width for col in frame.table.columns)
     assert wide > 2 * narrow and wide + narrow == frame.width
     header, body = (etree.tostring(frame.table.cell(r, 0)._tc).decode() for r in (0, 1))
@@ -592,3 +593,21 @@ def test_a_layout_the_kit_lacks_says_how_the_kit_gets_it(ws, capsys, tmp_path):
     _, out = cli_json(ws, "check", str(deck), capsys=capsys)
     said = next(i["message"] for i in out["issues"] if i["code"] == "UNKNOWN_LAYOUT")
     assert "`deck-builder brand init pemberton --force` adds it" in said
+
+
+def test_brand_can_tune_one_layout_without_changing_the_other_budgets(ws, capsys, tmp_path):
+    _, regular = _kit(ws, capsys, tmp_path / "regular")
+    overrides = {"chart": {"heading_size": 36, "heading_bold": False, "use": "Report quarterly trends against plan."}}
+    kit, tuned = _kit(ws, capsys, tmp_path / "custom", layout_overrides=overrides)
+    chart = tuned["layouts"]["chart"]
+    assert 'sz="3600" b="0"' in _layout_xml(kit, "Chart")
+    assert chart["description"] == overrides["chart"]["use"]
+    assert chart["fields"]["title"]["max_chars"] < regular["layouts"]["chart"]["fields"]["title"]["max_chars"]
+    assert tuned["layouts"]["content"] == regular["layouts"]["content"]
+
+
+def test_layout_override_outside_the_kit_fails_before_write(ws, capsys, tmp_path):
+    src = source(tmp_path, layout_set="minimal", layout_overrides={"chart": {"heading_size": 36}})
+    code, out = cli_json(ws, "brand", "init", "pemberton", "--from", str(src), capsys=capsys)
+    assert code == 1 and "minimal" in out["issues"][0]["message"]
+    assert not (ws / "brands" / "pemberton").exists()

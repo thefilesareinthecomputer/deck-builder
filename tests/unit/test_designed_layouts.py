@@ -83,3 +83,14 @@ def test_placeholder_idx_values_are_unique_within_each_layout() -> None:
     for ld in layout_set("designed", W, H):
         idxs = [ph.idx for ph in ld.phs if ph.kind != "title"]
         assert len(idxs) == len(set(idxs)), ld.key
+
+
+def test_card_icons_center_on_their_labels_inside_rounded_panels():
+    for n in range(2, 6):
+        cards = _by_key("designed")[f"cards-{n}"]
+        fields = {ph.field: ph for ph in cards.phs}
+        for i, panel in enumerate(cards.decor, 1):
+            label, icon = fields[f"label{i}"], fields[f"icon{i}"]
+            assert abs(icon.x + icon.w / 2 - label.x - label.w / 2) < 1e-6
+            assert icon.w == icon.h and icon.w >= 0.7
+            assert panel.geom == "roundRect"

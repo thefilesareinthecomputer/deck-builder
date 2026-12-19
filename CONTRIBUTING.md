@@ -70,6 +70,7 @@ Every merge to `main` is a release:
 4. Turn the changelog's Unreleased section into the version's heading, commit, and open a pull request from `develop` into `main`. CI refuses one whose version isn't a final version higher than `main`'s, or whose `constraints.txt` is out of date.
 5. Merge it with a merge commit (never squash or rebase, so `develop` stays equal to `main`) and the subject `Release: v<version> <summary>`. After every job passes, CI tags `v<version>` and publishes the GitHub release.
 6. Fast-forward `develop` to `main` (`git switch develop && git pull && git merge --ff-only origin/main`), then start the next version there: `uv version --bump patch --bump dev` (`0.3.0` to `0.3.1.dev1`), and commit it. That assumes nothing about the next release: the release pull request sets the real number.
+7. Update your own install to the release, on each machine you use: the README's Updating section has the command (the install command with the new `V` and `--reinstall`) and the checks after it, `deck-builder doctor` among them. An installed tool stays on the tag it came from, so a release never updates it for you.
 
 ### When a release goes wrong
 

@@ -5,6 +5,14 @@ over its draft with it before writing the deck file, so a deck passes review the
 what `check` can't measure; `check` enforces budgets, field kinds, assets and the brand's lint rules.
 The rules it draws on are in `docs design` and `docs voice`.
 
+**Before filling the Markdown spine**
+
+Read only the titles and layout choices. State the decision, evidence and next action in plain
+language. Each slide must add a necessary fact, inference or action. For every featured number,
+identify its source, comparison and consequence. Remove trivia. If the source cannot establish
+causality, keep the claim descriptive. Resolve these questions before building. The render pass
+checks that the intended hierarchy survived.
+
 **Storyline and titles**
 - Each content title is a sentence that states the point, unique in the deck, one line at best and
   two at most; read in order, the titles alone tell the argument, and they match the approved

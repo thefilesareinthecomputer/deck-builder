@@ -66,6 +66,10 @@ says what each subagent may read and write.
 
 ## Working on the engine itself
 
+For a request to run the **PowerPoint compatibility test sequence**, follow
+[the native test runbook](docs/powerpoint-compatibility.md). Use the checkout's
+development version and tracked examples. Report any unobserved checks as pending.
+
 Changes to this repo follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - `uv run pytest`, `uv run ruff check`, `uv run mypy` must pass before a commit.

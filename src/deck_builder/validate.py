@@ -18,13 +18,11 @@ from deck_builder.brand.generate import LINE_EM
 from deck_builder.brand.layouts import CODE_EM
 from deck_builder.brand.registry import Brand
 from deck_builder.build.visuals import (
-    CELL_PAD_EMU,
-    CHAR_EM,
     CHART_TYPES,
     CODE_TITLE_LINES,
     TABLE_DEFAULTS,
-    column_widths,
     number_columns,
+    table_spacing,
 )
 from deck_builder.errors import Issue
 from deck_builder.images import IMAGE_EXT
@@ -238,16 +236,30 @@ def density(deck: Deck, brand: Brand) -> tuple[str, str]:
 PROSE_WORDS = {
     "inflated word": ("leverage", "leveraging", "leveraged", "utilize", "utilizes", "utilizing", "unlock", "unlocks",
                       "empower", "empowers", "seamless", "seamlessly", "robust", "holistic", "synergy", "synergies",
-                      "paradigm", "game-changing", "game changer", "cutting-edge", "best-in-class"),
+                      "paradigm", "game-changing", "game changer", "cutting-edge", "best-in-class",
+                      "delve", "delves", "delving", "foster", "fosters", "fostering",
+                      "streamline", "streamlines", "streamlined", "streamlining",
+                      "spearhead", "spearheading", "bolster", "bolstering"),
     "intensifier": ("significantly", "dramatically", "incredibly", "crucially", "vitally", "extremely"),
     "filler transition": ("moreover", "furthermore", "that said", "in conclusion", "let's dive in"),
     "teaser": ("the surprising part", "here's the catch", "here's the kicker", "changes everything"),
+    "meta-commentary": ("this slide shows", "this slide covers", "this slide presents", "this slide outlines",
+                        "in this slide", "on this slide", "as shown in this slide", "the purpose of this slide"),
 }
 PROSE_SYMBOLS = {"—": " - ", "–": "-", "“": '"', "”": '"', "‘": "'", "’": "'", "…": "...", "→": "->", "←": "<-"}
 PROSE_FIX = {"symbol": "type the plain form", "emoji": "cut it", "inflated word": "say what it does in plain words",
              "intensifier": "give the number, or cut the word", "filler transition": "cut it; the order does that work",
              "teaser": "state the point instead of teasing it",
+             "meta-commentary": "state the point directly instead of narrating the slide",
              "contrast": f"more than {MAX_CONTRASTS} \"X, not Y\" contrasts in the deck; state it plainly"}
+LABEL_TITLE_LAYOUTS = {"content", "chart", "table", "two-col", "comparison", "image", "image-right", "code",
+                       "code-right"}
+LABEL_TITLE_SUFFIX = re.compile(
+    r"\b(?:overview|summary|introduction|background|update|metrics|status|architecture|roadmap|timeline|"
+    r"next steps|conclusion|key takeaways|highlights)$",
+    re.IGNORECASE,
+)
+REPEAT_SKIP = {"a", "an", "the", "we", "we'll", "our", "in", "on", "for", "by", "to"}
 _PROSE = {kind: re.compile(r"(?<![\w-])(" + "|".join(re.escape(w) for w in words) + r")(?![\w-])", re.IGNORECASE)
           for kind, words in PROSE_WORDS.items()}
 EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿]")
@@ -356,6 +368,12 @@ def _conventions(deck: Deck, brand: Brand, spec_layouts: dict[str, Any]) -> list
                              "reader lists slides by title, so make each one say what its slide shows",
                              severity="warning", **at))
         titles.setdefault(key, n)
+        title_words = plain(s.title).split()
+        is_arg_layout = (s.layout in LABEL_TITLE_LAYOUTS
+                         or s.layout.startswith(("cards-", "process-", "bands-")))
+        if is_arg_layout and 1 <= len(title_words) <= 3 and LABEL_TITLE_SUFFIX.search(plain(s.title).strip()):
+            out.append(Issue("TITLE_LABEL", f"title {s.title!r} reads as a topic label; state the slide's point "
+                             "as a full sentence with a subject and verb", field="title", severity="warning", **at))
         for name, val in s.fields.items():
             if isinstance(val, Image) and not val.alt.strip():
                 out.append(Issue("MISSING_ALT", f"{val.ref!r} has no alt text; write what it shows in "
@@ -397,6 +415,15 @@ def _conventions(deck: Deck, brand: Brand, spec_layouts: dict[str, Any]) -> list
                 out.append(Issue("BULLETS_MANY", f"{len(val)} bullets on a projected slide; {max_bullets} or fewer "
                                  f"read best at density {profile}", field=name, severity="warning",
                                  actual=len(val), limit=max_bullets, **at))
+            if isinstance(val, list) and len(val) >= 3 and (fields_of.get(name) or {}).get("kind") == "bullets":
+                openers = [w[0].lower().strip(".,:;!?") for _, t in val if (w := plain(t).split())]
+                for word in sorted(set(openers)):
+                    if word and word not in REPEAT_SKIP and openers.count(word) >= 3:
+                        out.append(Issue("FLOW_REPEAT", f"{openers.count(word)} bullets start with {word!r}; "
+                                         "vary sentence openings so the list reads naturally instead of "
+                                         "like a template",
+                                         field=name, severity="warning", **at))
+                        break
         if projected and words > max_words:
             out.append(Issue("WORDS_MANY", f"{words} words on a projected slide, past {max_words} at density "
                              f"{profile}; move detail to the notes", severity="warning", actual=words,
@@ -682,13 +709,16 @@ def _check_build(s: Slide, fspecs: dict[str, Any], at: dict[str, Any]) -> list[I
 
 
 CARD_LABEL = re.compile(r"^label(\d+)$")
+PROCESS_STEP = re.compile(r"^step(\d+)$")
 
 
 def current_slots(s: Slide, fspecs: dict[str, Any]) -> int:
-    """How many things `current:` can mark on this slide: its cards on a cards layout, else the items of its
-    `body` list (an agenda, or any list), else 0."""
+    """How many things `current:` can mark on this slide: its cards on a cards layout, its steps on a process
+    layout, else the items of its `body` list (an agenda, or any list), else 0."""
     if s.layout.startswith("cards-"):
         return sum(1 for k in fspecs if CARD_LABEL.match(k))
+    if s.layout.startswith("process-"):
+        return sum(1 for k in fspecs if PROCESS_STEP.match(k))
     body = s.fields.get("body")
     return len(body) if isinstance(body, list) and (fspecs.get("body") or {}).get("kind") == "bullets" else 0
 
@@ -696,8 +726,8 @@ def current_slots(s: Slide, fspecs: dict[str, Any]) -> int:
 def _check_current(s: Slide, fspecs: dict[str, Any], at: dict[str, Any]) -> list[Issue]:
     count, n = current_slots(s, fspecs), s.current
     if not count:
-        return [Issue("PARSE", f"current: marks a card or a list item, and layout {s.layout!r} has neither "
-                      "cards nor a body list", field="current", **at)]
+        return [Issue("PARSE", f"current: marks a card, process step or list item, and layout {s.layout!r} has "
+                      "neither cards, process steps nor a body list", field="current", **at)]
     if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= count:
         return [Issue("PARSE", f"current: {n!r} must be a whole number from 1 to {count}", field="current", **at)]
     return []
@@ -864,22 +894,6 @@ def _check_table(name: str, t: Table, fs: dict[str, Any], brand: Brand, layout: 
     return out
 
 
-def _wrapped_lines(text: str, col_width_pt: float, font_size_pt: float) -> int:
-    """A rough estimate of how many lines a cell's text wraps to at a column width, word by word: no
-    real font metrics at check time, so an average glyph is taken as CHAR_EM of the font size wide."""
-    if not text or col_width_pt <= 0:
-        return 1
-    per_line = max(1, int(col_width_pt / (font_size_pt * CHAR_EM)))
-    lines, used = 1, 0
-    for word in text.split():
-        need = len(word) if used == 0 else used + 1 + len(word)
-        if need <= per_line or used == 0:
-            used = need
-        else:
-            lines, used = lines + 1, len(word)
-    return lines
-
-
 def _check_table_height(name: str, t: Table, fs: dict[str, Any], brand: Brand, layout: Any,
                         at: dict[str, Any]) -> list[Issue]:
     idx = fs.get("idx")
@@ -890,16 +904,9 @@ def _check_table_height(name: str, t: Table, fs: dict[str, Any], brand: Brand, l
         return []
     height_pt = ph.height / EMU_PER_PT
     tok = {**TABLE_DEFAULTS, **(brand.tokens.get("table") or {})}
-    font_size = max(tok["font_size"], tok["header_font_size"])
-    row_h = font_size * tok["row_height_factor"]
     if not t.header or any(len(r) != len(t.header) for r in t.rows):
         return []
-    # the same column widths build gives the table, less each cell's insets
-    widths = [(w - CELL_PAD_EMU) / EMU_PER_PT for w in column_widths(t, int(ph.width), font_size)]
-    est_height = 0.0
-    for row in [t.header, *t.rows]:
-        lines = max(_wrapped_lines(plain(c), w, font_size) for c, w in zip(row, widths, strict=True))
-        est_height += max(row_h, lines * font_size * 1.2 + 7.2)  # a wrapped row grows past its set height
+    _, est_height = table_spacing(t, int(ph.width), height_pt, tok)
     if est_height > height_pt:
         return [Issue("TABLE_TALL",
                       f"estimated table height {est_height:.0f} pt exceeds its placeholder's {height_pt:.0f} pt",

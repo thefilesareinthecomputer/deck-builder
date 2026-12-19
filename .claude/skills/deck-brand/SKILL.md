@@ -33,7 +33,13 @@ writing either file yourself; the `deck-brand-agent` reads them on its own when 
 
 ## Gathering the brand
 
-Ask one topic at a time and show what you'll write before writing it.
+Start from the supplied guide and ask only for missing choices. Ask what impression the audience
+should have, which colors and fonts are approved, whether the deck will be presented or read,
+and whether light or dark is preferred. Offer a single proposed kit with defaults for missing
+assets. Show the palette, type, layout set and voice before writing. A restrained business
+presentation is the starting point. Use local assets only. `project paths` locates bundled Carlito
+for teams that can install the same fonts. Prefer a font already installed across the team.
+Use `generate.layout_overrides` for a layout-specific heading or purpose. Keep the field contract.
 
 - **Palette.** Named colors as 6-digit hex. Sources, best first: the brand guide, an existing
   deck (`brand adopt` reads its theme), colors the user pastes. Name colors by role (`primary`,

@@ -145,3 +145,10 @@ def init_demo_brands(root: Path, brands: Path, slugs: tuple[str, ...], generate:
             (src / "brand.yaml").write_text(yaml.safe_dump(meta, sort_keys=False), encoding="utf-8")
         assert main(["--config", str(root / "deck-builder.toml"), "brand", "init", slug,
                      "--from", str(src / "brand.yaml")]) == 0, slug
+
+
+@pytest.fixture(autouse=True)
+def keep_automated_renders_headless(request, monkeypatch):
+    """Only opt-in Office tests can launch the desktop app. Selection tests supply their own probes."""
+    if request.node.get_closest_marker("office") is None:
+        monkeypatch.setattr("deck_builder.qa.tools.powerpoint", lambda: False)

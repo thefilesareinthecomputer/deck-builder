@@ -93,3 +93,15 @@ def test_schema_command_prints_each_schema(ws, capsys):
         code, out = cli_json(ws, "schema", name, capsys=capsys)
         assert code == 0
         assert out["schema"]["$schema"].startswith("https://json-schema.org/")
+
+
+def test_brand_show_compact_prints_dense_one_line_per_layout(ws, capsys):
+    from deck_builder.cli import main
+
+    assert main(["--config", str(ws / "deck-builder.toml"), "brand", "show", "stock"]) == 0
+    full_text = capsys.readouterr().out
+    assert main(["--config", str(ws / "deck-builder.toml"), "brand", "show", "stock", "--compact"]) == 0
+    compact_text = capsys.readouterr().out
+    assert "stock" in compact_text
+    assert "content:" in compact_text
+    assert len(compact_text) < len(full_text)

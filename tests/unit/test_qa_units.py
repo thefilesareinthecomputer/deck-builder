@@ -79,10 +79,12 @@ def test_stale_build_is_quiet_without_a_manifest_or_path():
     assert stale_build_check(Path("x.pptx"), {"input": {}}) == []
 
 
-def test_auto_backend_prefers_libreoffice_over_unverified_powerpoint(monkeypatch):
+def test_auto_backend_prefers_libreoffice_when_both_installed(monkeypatch):
     monkeypatch.setattr(backends.tools, "soffice", lambda: "/usr/bin/soffice")
     monkeypatch.setattr(backends.tools, "powerpoint", lambda: True)
     assert backends.choose("auto") == "libreoffice"
+    assert backends.choose("powerpoint") == "powerpoint"
+    assert backends.choose("libreoffice") == "libreoffice"
 
 
 def test_a_silent_libreoffice_failure_names_its_exit_code_and_the_next_step(monkeypatch, tmp_path):
@@ -101,6 +103,7 @@ def test_auto_backend_falls_back_to_powerpoint_without_libreoffice(monkeypatch):
     monkeypatch.setattr(backends.tools, "soffice", lambda: None)
     monkeypatch.setattr(backends.tools, "powerpoint", lambda: True)
     assert backends.choose("auto") == "powerpoint"
+    assert backends.choose("powerpoint") == "powerpoint"
 
 
 class FakeProc:
@@ -110,6 +113,7 @@ class FakeProc:
 
 @pytest.fixture
 def container(tmp_path, monkeypatch):
+    monkeypatch.delenv("DECK_BUILDER_POWERPOINT_DIR", raising=False)
     monkeypatch.setattr(backends, "PP_CONTAINER", tmp_path / "container")
     monkeypatch.setattr(backends, "_running", lambda: True)
     pptx = tmp_path / "deck.pptx"
@@ -141,3 +145,48 @@ def test_powerpoint_timeout_leaves_it_running_and_reports(container, monkeypatch
         backends.powerpoint(container, tmp_path / "out.pdf")
     assert e.value.code == "OFFICE_REPAIR" and "left running" in str(e.value)
 
+
+
+@pytest.mark.parametrize("override", [False, True])
+def test_powerpoint_stages_with_its_lock(container, monkeypatch, tmp_path, override):
+    stage = backends.PP_CONTAINER
+    if override:
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setenv("DECK_BUILDER_POWERPOINT_DIR", "custom stage")
+        stage = tmp_path / "custom stage"
+
+    def export(cmd, **kwargs):
+        src, out = map(Path, cmd[-2:])
+        assert src.parent == out.parent == stage
+        assert (stage / ".lock").is_file()
+        assert src.read_bytes() == container.read_bytes()
+        out.write_bytes(b"pdf")
+        return FakeProc()
+
+    monkeypatch.setattr(subprocess, "run", export)
+    result = tmp_path / "out.pdf"
+    backends.powerpoint(container, result)
+    assert result.read_bytes() == b"pdf"
+    assert not list(stage.iterdir())
+    if override:
+        assert not backends.PP_CONTAINER.exists()
+
+
+@pytest.mark.parametrize("operation", ["mkdir", "lock", "copy"])
+def test_powerpoint_explains_staging_denial(container, monkeypatch, tmp_path, operation):
+    def refuse(*args, **kwargs):
+        raise PermissionError(1, "Operation not permitted")
+
+    stage = backends.PP_CONTAINER
+    if operation == "mkdir":
+        monkeypatch.setattr(Path, "mkdir", refuse)
+    elif operation == "lock":
+        monkeypatch.setattr(backends.os, "open", refuse)
+    else:
+        monkeypatch.setattr(backends.shutil, "copyfile", refuse)
+    with pytest.raises(EnvError) as error:
+        backends.powerpoint(container, tmp_path / "out.pdf")
+    message = str(error.value)
+    assert str(stage) in message and "Operation not permitted" in message
+    assert "DECK_BUILDER_POWERPOINT_DIR" in message
+    assert not (stage / ".lock").exists()

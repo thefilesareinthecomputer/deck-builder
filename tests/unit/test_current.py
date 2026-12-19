@@ -117,3 +117,73 @@ def test_current_round_trips_through_markdown_the_workbook_and_import(root, caps
                       capsys=capsys)
     assert out["ok"], out
     assert markdown.parse(root / "imported" / "deck.md")[0].slides[0].current == 2
+
+
+def test_current_on_process_highlights_one_step_and_mutes_the_rest(root, capsys):
+    body = """
+    ---
+    brand: map
+    ---
+
+    ## Step two is active right now
+    layout: process-3
+    current: 2
+    step1: Intake
+    text1: Collect the raw files
+    step2: Review
+    text2: Check every figure
+    step3: Ship
+    text3: Send the final deck
+    """
+    _, prs = build(root, body, capsys, name="proc.md")
+    slide = prs.slides[0]
+    assert slide._element.cSld.get("name") == "current 2"
+    # Non-current chevrons are overlaid with muted surface shapes; current step stays in primary color
+    muted_shapes = [sh for sh in slide.shapes if sh.name.startswith("Process muted ")]
+    assert len(muted_shapes) == 2
+
+
+def test_cards_support_optional_lead_icon_and_reflow_when_unused(root, capsys):
+    plain_cards = """
+    ---
+    brand: map
+    ---
+
+    ## Cards without optional fields reclaim space
+    layout: cards-2
+    label1: First option
+    label2: Second option
+
+    ### body1
+    - Uses full vertical room
+
+    ### body2
+    - Also uses full vertical room
+    """
+    rich_cards = """
+    ---
+    brand: map
+    ---
+
+    ## Cards with optional lead and icon place both cleanly
+    layout: cards-2
+    label1: First option
+    icon1: brand:icon/check
+    lead1: Fast setup in one day
+    footer1: Ready now
+    label2: Second option
+    lead2: Full rollout in Q2
+
+    ### body1
+    - Starts below lead and icon
+
+    ### body2
+    - Starts below lead only
+    """
+    _, prs_plain = build(root, plain_cards, capsys, name="plain-cards.md")
+    _, prs_rich = build(root, rich_cards, capsys, name="rich-cards.md")
+    # Plain card body1 should sit higher (smaller top) and taller than rich card body1 (which has icon+lead+footer)
+    p_body1 = next(sh for sh in prs_plain.slides[0].placeholders if sh.placeholder_format.idx == 41)
+    r_body1 = next(sh for sh in prs_rich.slides[0].placeholders if sh.placeholder_format.idx == 41)
+    assert p_body1.top < r_body1.top
+    assert p_body1.height > r_body1.height

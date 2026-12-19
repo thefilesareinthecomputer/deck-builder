@@ -12,6 +12,7 @@ too. With the server missing, an agent that relies on it can run nothing.
 """
 from __future__ import annotations
 
+import base64
 import contextlib
 import hashlib
 import io
@@ -62,6 +63,7 @@ class Tool:
 # Arguments several tools share, so the same name always means the same thing.
 DECK = Arg("deck", TEXT, path=ROOT, required=True,
            about="the deck file (deck.md, deck.xlsx or deck.csv) or its folder, e.g. workspace/decks/q3")
+PREVIEW = Arg("preview", FLAG, about="return the first rendered contact sheet as an inline PNG")
 BRAND = Arg("brand", SLUG, "--brand", about="a brand slug (see brand_list), overriding the deck's own brand:")
 SLUG_ARG = Arg("slug", SLUG, required=True, about="the brand's slug, e.g. neutral (see brand_list)")
 FORCE = Arg("force", FLAG, "--force", about="replace what's already there (default false)")
@@ -72,15 +74,18 @@ FORCE = Arg("force", FLAG, "--force", about="replace what's already there (defau
 TOOLS = {t.name: t for t in (
     Tool("check", "Validate a deck against its brand: layouts, fields, budgets, assets. Returns ok and issues; fix "
          "each issue by its code (explain gives the fix). With render: true it also builds, renders and measures, "
-         "and adds output (workspace/out/<deck folder name>.pptx unless the deck's front matter output: says "
-         "otherwise), flagged_slides, render_dir (<output name>.render/ beside it) and contact_sheets: read the "
-         "PNGs of flagged slides only.",
-         ("check",), (DECK, BRAND, Arg("render", FLAG, "--render", about="also build, render and measure"),
+         "and adds output (workspace/out/<deck folder name>.pptx unless output or front matter output: says "
+         "otherwise), changed_slides, changed_notes, flagged_slides, render_dir (<output name>.render/ beside it) "
+         "and contact_sheets: read the PNGs of flagged and changed slides only.",
+         ("check",), (DECK, BRAND, PREVIEW, Arg("render", FLAG, "--render", about="also build, render and measure"),
+                      Arg("output", TEXT, "--output", ROOT, about="only with render: true: a .pptx path or folder "
+                          "inside the workspace (default: workspace/out/<deck folder name>.pptx)"),
+                      Arg("spine", FLAG, "--spine", about="titles, layouts and source-note presence before build"),
                       Arg("trim", FLAG, "--trim", about="the text budget issues as one row per field in trim, most "
                           "over first: trim (doesn't fit its box) or fits (over a rough count only)"))),
-    Tool("build", "Build a deck into a .pptx plus its manifest beside it; returns output, manifest and slides. The "
-         "usual loop is check with render: true, which builds too; build is for bulk runs. With "
-         "data, builds one deck per row of a CSV or XLSX file into the output folder (default: "
+    Tool("build", "Build a deck into a .pptx plus its manifest beside it; returns output, manifest, slides, "
+         "changed_slides and changed_notes. The usual loop is check with render: true, which builds too; build is "
+         "for bulk runs. With data, builds one deck per row of a CSV or XLSX file into the output folder (default: "
          "workspace/out/<deck folder name>/). It never replaces a .pptx someone edited by hand (OUTPUT_EDITED): "
          "replacing one is the user's call, so report it.", ("build",), (
              DECK, BRAND,
@@ -93,6 +98,7 @@ TOOLS = {t.name: t for t in (
          "configured backend, into <name>.render/ beside it. Returns render_dir, slide_png (the slide-NN.png name "
          "pattern), contact_sheets and flagged_slides.", ("render",), (
              Arg("pptx", TEXT, path=ROOT, required=True, about="the built .pptx, e.g. workspace/out/q3.pptx"),
+             PREVIEW,
              Arg("slides", {"type": "string", "pattern": "^[0-9]+(,[0-9]+)*$"}, "--slides",
                  about="only these slide numbers, e.g. 3,7; the other slides' PNGs from an earlier run stay "
                        "in place, and the contact sheets show only these slides"),
@@ -197,6 +203,8 @@ class Server:
         if arg.path == SLUG_OR_ROOT and jsonschema.Draft202012Validator(SLUG).is_valid(value):
             return value  # a brand slug, not a path
         p = Path(value)
+        if arg == DECK and jsonschema.Draft202012Validator(SLUG).is_valid(value) and not (self.root / p).exists():
+            p = self.cfg.decks_dir.resolve() / p
         try:
             full = (p if p.is_absolute() else self.root / p).resolve()  # follows symlinks
         except (ValueError, OSError) as e:  # a NUL byte, a symlink loop
@@ -231,6 +239,8 @@ class Server:
         errors = sorted(jsonschema.Draft202012Validator(tool.schema()).iter_errors(arguments), key=str)
         if errors:
             raise Refused("; ".join(e.message for e in errors))
+        if arguments.get("preview") and tool.name == "check" and not arguments.get("render"):
+            raise Refused("preview needs render: true. Omit preview for a source-only check.")
         if tool.name == "render":
             self._engine_built(self._path(tool.args[0], arguments["pptx"]))
         out = ["--config", str(self.cfg.path), *tool.command]
@@ -265,10 +275,23 @@ class Server:
             # brand path, ...); guard() catches those for the whole call, wherever the engine derives one.
             with contextlib.redirect_stdout(sys.stderr), confine.scoped(self.workspace, *self.brands):
                 result = self.cli.run(self.handlers[args.command], args)
+                reply = _text(json.dumps(result.as_dict(), default=str), error=result.exit_code != 0)
+                if arguments.get("preview") and result.data.get("contact_sheets"):
+                    sheet = Path(result.data["contact_sheets"][0])
+                    if not sheet.resolve().is_relative_to(self.workspace) or sheet.is_symlink():
+                        raise Refused("preview must be a generated workspace image. Render to a new output folder.")
+                    with sheet.open("rb") as stream:
+                        png = stream.read(4_000_001)
+                    if len(png) > 4_000_000:
+                        raise Refused("preview exceeds 4 MB. Reduce render.contact_batch or omit preview.")
+                    reply["content"].append({"type": "image", "mimeType": "image/png",
+                                             "data": base64.b64encode(png).decode("ascii")})
+                return reply
+        except (Refused, OSError) as e:
+            return _text(f"preview unavailable: {e}. Read contact_sheets from a run without preview.", error=True)
         except Exception as e:  # an engine bug: report it, keep serving
             return _text(f"internal error: {type(e).__name__}: {e}; this is an engine bug, so stop and put this "
                          "message in your report", error=True)
-        return _text(json.dumps(result.as_dict(), default=str), error=result.exit_code != 0)
 
     # -- JSON-RPC
 

@@ -324,10 +324,12 @@ def run(cfg: cfgmod.Config, test_powerpoint: bool) -> list[Check]:
     return checks
 
 
-def render_backend(checks: list[Check]) -> str | None:
+def render_backend(checks: list[Check], requested: str = "auto") -> str | None:
     status = {c.name: c.status for c in checks}
     if status.get("poppler") != "ok":
         return None
-    if status.get("libreoffice") == "ok":
+    if requested != "powerpoint" and status.get("libreoffice") == "ok":
         return "libreoffice"
-    return "powerpoint" if status.get("powerpoint") == "unverified" else None
+    if requested != "libreoffice" and status.get("powerpoint") in ("ok", "unverified"):
+        return "powerpoint"
+    return None

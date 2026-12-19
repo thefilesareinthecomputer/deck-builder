@@ -159,3 +159,62 @@ def test_bulk_refuses_an_unresolved_token_in_the_name_pattern(ws, capsys):
     assert code == 2
     assert "nope" in out["error"]
     assert not out_dir.exists() or not list(out_dir.iterdir())
+
+
+def test_rebuild_reports_changed_slides_and_notes(ws, capsys):
+    base = """\
+        ---
+        brand: stock
+        ---
+
+        ## Q3 Review
+        layout: title
+        subtitle: Opening slide
+
+        ## First point
+        layout: content
+
+        - Bullet one
+        - Bullet two
+
+        Notes:
+        Original speaker note.
+
+        ## Second point
+        layout: content
+
+        - Another bullet
+        """
+    code, first = build(ws, capsys, base)
+    assert code == 0
+    assert first["changed_slides"] == [1, 2, 3]
+    assert first["changed_notes"] == []
+
+    # No change -> nothing changed
+    code, same = build(ws, capsys, base)
+    assert code == 0
+    assert same["changed_slides"] == []
+    assert same["changed_notes"] == []
+
+    # Edit notes only on slide 2 -> changed_notes: [2], changed_slides: []
+    notes_edit = base.replace("Original speaker note.", "Updated speaker note.")
+    code, notes_only = build(ws, capsys, notes_edit)
+    assert code == 0
+    assert notes_only["changed_slides"] == []
+    assert notes_only["changed_notes"] == [2]
+
+    # Edit bullet on slide 2 -> changed_slides: [2]
+    bullet_edit = notes_edit.replace("Bullet two", "Bullet two revised")
+    code, one_slide = build(ws, capsys, bullet_edit)
+    assert code == 0
+    assert one_slide["changed_slides"] == [2]
+    assert one_slide["changed_notes"] == []
+
+    # Insert slide at position 2 -> slides 2..4 changed
+    inserted = bullet_edit.replace(
+        "        ## First point",
+        "        ## Inserted slide\n        layout: content\n\n        - New\n\n        ## First point",
+    )
+    code, shifted = build(ws, capsys, inserted)
+    assert code == 0, shifted["issues"]
+    assert shifted["changed_slides"] == [2, 3, 4]

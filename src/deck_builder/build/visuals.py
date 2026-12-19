@@ -19,7 +19,7 @@ from pptx.util import Emu, Pt
 
 from deck_builder import highlight
 from deck_builder.brand.kit import contrast
-from deck_builder.brand.layouts import CODE_EM, CODE_PITCH, CODE_RADIUS
+from deck_builder.brand.layouts import CODE_EM, CODE_PITCH, PANEL_RADIUS
 from deck_builder.brand.registry import Brand
 from deck_builder.build.text import CODE_FONT_DEFAULT, add_runs, mono
 from deck_builder.model import Chart, Code, Table
@@ -180,9 +180,14 @@ def fill_chart(slide: Any, ph: Any, spec: Chart, brand: Brand) -> Any:
         plot.data_labels.number_format = spec.number_format
         plot.data_labels.number_format_is_linked = False
         ink = str(text_color or RGBColor(0, 0, 0))
+        bg_hex = str(_rgb(brand, "background") or RGBColor(255, 255, 255))
+        from deck_builder.brand.kit import luminance
+        dark_choice = bg_hex if luminance(bg_hex) < 0.18 else (ink if luminance(ink) < 0.18 else "111111")
 
-        def readable(fill: Any) -> RGBColor:  # white or ink, whichever reads on this fill
-            return RGBColor.from_string("FFFFFF" if contrast(str(fill), "FFFFFF") >= contrast(str(fill), ink) else ink)
+        def readable(fill: Any) -> RGBColor:  # white or dark, whichever reads best on this fill
+            return RGBColor.from_string(
+                "FFFFFF" if contrast(str(fill), "FFFFFF") >= contrast(str(fill), dark_choice) else dark_choice
+            )
 
         if stacked and colors:  # labels sit on the bars
             for i, s in enumerate(plot.series):
@@ -293,8 +298,43 @@ def column_widths(spec: Table, total: int, font_size: float = 14) -> list[int]:
     return widths
 
 
+def _wrapped_lines(text: str, col_width_pt: float, font_size_pt: float) -> int:
+    """A rough estimate of how many lines a cell's text wraps to at a column width, word by word: no
+    real font metrics at check time, so an average glyph is taken as CHAR_EM of the font size wide."""
+    if not text or col_width_pt <= 0:
+        return 1
+    per_line = max(1, int(col_width_pt / (font_size_pt * CHAR_EM)))
+    lines, used = 1, 0
+    for word in text.split():
+        need = len(word) if used == 0 else used + 1 + len(word)
+        if need <= per_line or used == 0:
+            used = need
+        else:
+            lines, used = lines + 1, len(word)
+    return lines
+
+
+def table_spacing(spec: Table, width: int, height_pt: float, tok: dict[str, Any]) -> tuple[float, float]:
+    """Minimum row height and estimated total in points. Share spare space after reserving wrapped rows."""
+    from deck_builder.validate import plain
+
+    size = max(tok["font_size"], tok["header_font_size"])
+    base = tok.get("row_height", size * tok["row_height_factor"])
+    widths = [(w - CELL_PAD_EMU) / 12700 for w in column_widths(spec, width, size)]
+    heights = []
+    for row in [spec.header, *spec.rows]:
+        lines = max(_wrapped_lines(plain(c), w, size) for c, w in zip(row, widths, strict=True))
+        heights.append(lines * size * 1.2 + 7.2)
+    if "max_row_height_factor" in tok and "row_height" not in tok:
+        spare = height_pt - sum(max(base, h) for h in heights)
+        base += max(0, min(spare / len(heights), size * tok["max_row_height_factor"] - base))
+    # Compare at the precision of the template, so a fractional row cannot cause a false overflow.
+    return base, round(sum(max(base, h) for h in heights) * 12700) / 12700
+
+
 def fill_table(slide: Any, ph: Any, spec: Table, brand: Brand) -> Any:
     """A native table in the placeholder: fills, fonts and status dots from tokens.yaml table, with alt text."""
+    height_pt = ph.height / 12700
     nrows, ncols = len(spec.rows) + 1, len(spec.header)
     if hasattr(ph, "insert_table"):
         frame = ph.insert_table(nrows, ncols)
@@ -305,7 +345,7 @@ def fill_table(slide: Any, ph: Any, spec: Table, brand: Brand) -> Any:
     table.horz_banding = False  # only the token fills band rows; the default style's bands don't
     tok = {**TABLE_DEFAULTS, **(brand.tokens.get("table") or {})}
     code_font = (brand.tokens.get("text") or {}).get("code_font", CODE_FONT_DEFAULT)
-    row_h = Pt(tok.get("row_height", max(tok["font_size"], tok["header_font_size"]) * tok["row_height_factor"]))
+    row_h = Pt(table_spacing(spec, frame.width, height_pt, tok)[0])
     for r in range(nrows):
         table.rows[r].height = row_h
     frame.height = row_h * nrows
@@ -442,7 +482,7 @@ def fill_code(slide: Any, ph: Any, code: Code, brand: Brand, code_font: str) -> 
         h = min(ph.height, first + len(code.lines) * pitch + box.bottom)
         ph.left, ph.top, ph.width, ph.height = x, y, w, h  # every coordinate, or the inherited ones are lost
         shape = _bare_shape(slide, ph, MSO_SHAPE.ROUNDED_RECTANGLE, f"Code panel {idx}", y, h, panel)
-        shape.adjustments[0] = CODE_RADIUS * 914400 / min(w, h)
+        shape.adjustments[0] = PANEL_RADIUS * 914400 / min(w, h)
 
     def line(p: Any, runs: list[tuple[str, str]], color: RGBColor | None = None) -> None:
         if not box.exact:
@@ -491,12 +531,50 @@ def fill_code(slide: Any, ph: Any, code: Code, brand: Brand, code_font: str) -> 
 
 
 def mark_current(slide: Any, phs: dict[int, Any], fields: dict[str, Any], keep: int, brand: Brand,
-                 cards: bool) -> None:
+                 cards: bool, process: bool = False) -> None:
     """`current: n`, the "you are here" of a returning map slide. On cards, every other card's label band takes
-    the card's own surface color with ink text, so card n is the only one in the primary ramp. On a list,
-    every other item, its bullet or number included, takes the muted furniture color, which `brand init` keeps
-    at 4.5:1 on the background. The slide's name records n, so `import` reads it back."""
+    the card's own surface color with ink text, so card n is the only one in the primary ramp. On process slides,
+    every other chevron is overlaid with the surface color and its text muted. On a list, every other item takes
+    the muted furniture color, which `brand init` keeps at 4.5:1 on the background. The slide's name records n,
+    so `import` reads it back."""
     slide._element.cSld.set("name", f"current {keep}")
+    if process:
+        muted = _rgb(brand, (brand.tokens.get("furniture") or {}).get("color"))
+        chevrons = [
+            sp for sp in slide.slide_layout._element.findall(f".//{qn('p:spTree')}/{qn('p:sp')}")
+            if (geom := sp.find(f".//{qn('a:prstGeom')}")) is not None
+            and geom.get("prst") in ("homePlate", "chevron")
+        ]
+        for i, sp in enumerate(chevrons, start=1):
+            if i == keep:
+                continue
+            off = sp.find(f".//{qn('a:xfrm')}/{qn('a:off')}")
+            ext = sp.find(f".//{qn('a:xfrm')}/{qn('a:ext')}")
+            geom = sp.find(f".//{qn('a:prstGeom')}")
+            if off is None or ext is None or geom is None:
+                continue
+            kind = MSO_SHAPE.PENTAGON if geom.get("prst") == "homePlate" else MSO_SHAPE.CHEVRON
+            overlay = slide.shapes.add_shape(kind, Emu(int(off.get("x"))), Emu(int(off.get("y"))),
+                                             Emu(int(ext.get("cx"))), Emu(int(ext.get("cy"))))
+            overlay.name = f"Process muted {i}"
+            style = overlay._element.find(qn("p:style"))
+            if style is not None:
+                overlay._element.remove(style)
+            overlay.fill.solid()
+            overlay.fill.fore_color.theme_color = MSO_THEME_COLOR.BACKGROUND_2
+            overlay.line.fill.background()
+            step_ph = phs.get((fields.get(f"step{i}") or {}).get("idx", -1))
+            if step_ph is not None:
+                step_ph._element.addprevious(overlay._element)
+                for p in step_ph.text_frame.paragraphs:
+                    for run in p.runs:
+                        run.font.color.theme_color = MSO_THEME_COLOR.TEXT_1
+            text_ph = phs.get((fields.get(f"text{i}") or {}).get("idx", -1))
+            if text_ph is not None and muted is not None:
+                for p in text_ph.text_frame.paragraphs:
+                    for run in p.runs:
+                        run.font.color.rgb = muted
+        return
     if cards:
         for name, fs in fields.items():
             m = re.match(r"label(\d+)$", name)

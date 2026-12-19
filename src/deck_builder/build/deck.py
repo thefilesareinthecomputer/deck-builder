@@ -137,6 +137,39 @@ def lay_out_row(fields: dict[str, Any], filled: set[str], phs: dict[int, Any]) -
             ph.top, ph.width, ph.height = top, int(width * grow), height
 
 
+def reflow_cards(fields: dict[str, Any], filled: set[str], phs: dict[int, Any]) -> None:
+    """Reflow optional card fields (icon{i}, lead{i}, footer{i}) so unused ones leave zero vertical gap."""
+    gap = int(0.14 * EMU_PER_INCH)
+    for name, fs in fields.items():
+        m = re.fullmatch(r"body(\d+)", name)
+        if not m:
+            continue
+        i = m.group(1)
+        label_ph = phs.get((fields.get(f"label{i}") or {}).get("idx", -1))
+        body_ph = phs.get(fs["idx"])
+        if label_ph is None or body_ph is None:
+            continue
+        icon_ph = phs.get((fields.get(f"icon{i}") or {}).get("idx", -1)) if f"icon{i}" in filled else None
+        lead_ph = phs.get((fields.get(f"lead{i}") or {}).get("idx", -1)) if f"lead{i}" in filled else None
+        footer_ph = phs.get((fields.get(f"footer{i}") or {}).get("idx", -1))
+        has_footer = f"footer{i}" in filled and footer_ph is not None
+        cursor = label_ph.top + label_ph.height + gap
+        if icon_ph is not None:
+            x, w, h = icon_ph.left, icon_ph.width, icon_ph.height
+            icon_ph.left, icon_ph.top, icon_ph.width, icon_ph.height = x, cursor, w, h
+            cursor = cursor + h + gap
+        if lead_ph is not None:
+            x, w, h = lead_ph.left, lead_ph.width, lead_ph.height
+            lead_ph.left, lead_ph.top, lead_ph.width, lead_ph.height = x, cursor, w, h
+            cursor = cursor + h + int(0.08 * EMU_PER_INCH)
+        bottom = (footer_ph.top - gap) if has_footer and footer_ph is not None else (
+            (footer_ph.top + footer_ph.height) if footer_ph is not None else (body_ph.top + body_ph.height)
+        )
+        bx, bw = body_ph.left, body_ph.width
+        bh = max(int(0.5 * EMU_PER_INCH), bottom - cursor)
+        body_ph.left, body_ph.top, body_ph.width, body_ph.height = bx, cursor, bw, bh
+
+
 def build_steps(build: str, shapes: dict[str, Any], fields: dict[str, Any]) -> list[Step]:
     """What appears on each click: `slots` brings in one numbered group (a card, step or band with all its
     fields) at a time; a list field one item at a time; any other field as a whole."""
@@ -206,6 +239,8 @@ class Builder:
         shapes: dict[str, Any] = {}  # field -> the shape it ended up in, for `build:`
         if ls.get("row"):
             lay_out_row(ls["fields"], set(s.fields), phs)
+        if s.layout.startswith("cards-"):
+            reflow_cards(ls["fields"], set(s.fields), phs)
         # Fill in the layout's declared field order, so the output doesn't depend on input order
         # (a workbook's columns can order fields differently than the markdown did).
         for name in [f for f in ls["fields"] if f in s.fields]:
@@ -244,7 +279,8 @@ class Builder:
                 fentry["shape"] = ph.name  # lets the render step name the field that overflowed
             entry["fields"][name] = fentry
         if s.current is not None:
-            mark_current(slide, phs, ls["fields"], s.current, self.brand, cards=s.layout.startswith("cards-"))
+            mark_current(slide, phs, ls["fields"], s.current, self.brand,
+                         cards=s.layout.startswith("cards-"), process=s.layout.startswith("process-"))
             entry["current"] = s.current
         if s.build is not None:
             add_fade(slide, build_steps(s.build, shapes, ls["fields"]))
@@ -256,7 +292,64 @@ class Builder:
         if s.notes:
             slide.notes_slide.notes_text_frame.text = s.notes
             entry["notes_chars"] = len(s.notes)
+        entry["content_sha256"] = _slide_content_sha(s, entry, self.numbers, self.footer, n + self.first - 1)
+        entry["notes_sha256"] = hashlib.sha256((s.notes or "").encode("utf-8")).hexdigest()
         return entry
+
+
+def _slide_content_sha(s: Slide, entry: dict[str, Any], numbers: bool, footer: str | None, display_num: int) -> str:
+    """Deterministic hash of everything rendered on one slide (excluding speaker notes)."""
+    from dataclasses import asdict
+
+    slide_data = asdict(s)
+    slide_data.pop("notes", None)
+    slide_data.pop("line", None)
+    payload = {
+        "slide": slide_data,
+        "assets": {k: v["asset"]["sha256"] for k, v in sorted(entry["fields"].items()) if "asset" in v},
+        "numbers": numbers,
+        "footer": footer,
+        "display_num": display_num if numbers else None,
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+def diff_manifests(prev: dict[str, Any] | None, curr: dict[str, Any]) -> tuple[list[int], list[int]]:
+    """Return (changed_slides, changed_notes) comparing a new manifest against the previous one."""
+    curr_slides = curr.get("slides") or []
+    all_nums = [int(s["slide"]) for s in curr_slides]
+    if not isinstance(prev, dict):
+        return all_nums, []
+    if (prev.get("engine") != curr.get("engine")
+            or (prev.get("brand") or {}).get("slug") != (curr.get("brand") or {}).get("slug")
+            or (prev.get("brand") or {}).get("style_sha256") != (curr.get("brand") or {}).get("style_sha256")
+            or (prev.get("brand") or {}).get("template_sha256") != (curr.get("brand") or {}).get("template_sha256")):
+        return all_nums, []
+    prev_slides = prev.get("slides") or []
+    changed_slides: list[int] = []
+    changed_notes: list[int] = []
+    for idx, s in enumerate(curr_slides):
+        n = int(s["slide"])
+        if idx >= len(prev_slides):
+            changed_slides.append(n)
+            continue
+        ps = prev_slides[idx]
+        if ps.get("content_sha256") != s.get("content_sha256"):
+            changed_slides.append(n)
+        elif ps.get("notes_sha256") != s.get("notes_sha256"):
+            changed_notes.append(n)
+    return changed_slides, changed_notes
+
+
+def _read_manifest(mpath: Path) -> dict[str, Any] | None:
+    try:
+        data = json.loads(mpath.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+read_manifest = _read_manifest
 
 
 def build(deck: Deck, brand: Brand, deck_path: Path, out_path: Path, cache_dir: Path, content_sha: str,
@@ -312,7 +405,9 @@ def build(deck: Deck, brand: Brand, deck_path: Path, out_path: Path, cache_dir: 
 
     manifest = {
         "engine": __version__,
-        "brand": {"slug": brand.slug, "version": brand.version, "template_sha256": template_sha},
+        "brand": {"slug": brand.slug, "version": brand.version, "template_sha256": template_sha,
+                  "style_sha256": hashlib.sha256(json.dumps([brand.meta, brand.tokens], sort_keys=True,
+                                                            default=str).encode()).hexdigest()},
         "input": {"file": deck_path.name, "path": str(deck_path.resolve()), "sha256": input_sha,
                   "content_sha256": content_sha},
         "output": {"file": out_path.name, "sha256": hashlib.sha256(blob).hexdigest(),

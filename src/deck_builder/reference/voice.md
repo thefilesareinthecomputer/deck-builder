@@ -20,6 +20,18 @@ the storyteller, the builder and the main agent. They apply to titles, fields an
 - Accuracy comes before tidiness. A rewrite keeps every fact, name and number of the line it replaces;
   when you aren't sure a reworded fact still holds, keep the source's wording and flag it in your report.
 
+## Business writing pass
+
+Read the title as a sentence you could defend in a meeting. Name the subject and the change.
+Replace praise with the observed result. Mark estimates, decisions and recommendations as such.
+Keep an uncertainty when it changes the decision. Never manufacture an antagonist, a reveal,
+a ritual three-part slogan or an unsupported cause.
+
+Fictional example. Replace "A game-changing quarter for service" with "Late orders fell from
+16 to 8 per 100 deliveries in May." If the reason is unknown, say so in the notes. Include
+the figure only when the service decision depends on it. Put the underlying records in a
+`Source:` line and verify the dates and denominator before writing.
+
 ## Sentences
 
 - Every title, bullet, subtitle, takeaway and speaker note is a full sentence with a subject and a verb.
@@ -88,7 +100,19 @@ check we run instead ("We confirm each store's row count after the run"), or cut
 - Symbols. No em dashes, curly quotes, ellipsis characters, arrows or emoji in slide text.
 - Emphasis. One bold phrase per field at most; the order of the text does the rest.
 
-`check` warns on the countable ones as `PROSE_TELL`. A clean `check` isn't a clean read.
+`check` warns on the countable ones as `PROSE_TELL`, on topic-only titles on argument slides as `TITLE_LABEL`, and on three or more bullets starting with the same word as `FLOW_REPEAT`. A clean `check` isn't a clean read.
+
+## Natural phrasing: before and after
+
+Read every line out loud as one colleague talking to another. If it sounds like a brochure, a status template or a prompt output, rewrite it whole:
+
+| Stiff or templated | Natural colleague phrasing |
+|---|---|
+| `Q3 Overview` (label title) | `Core-line shipments grew 15% in Q3` (claim title) |
+| `This slide shows our rollout plan.` | `We roll out the north region in October, then the south in November.` |
+| `Leverage automated pipelines to streamline delivery.` | `Automated builds cut our release prep from two hours to ten minutes.` |
+| `- Review warehouse counts` / `- Review carrier invoices` / `- Review store feedback` | `We check warehouse counts each Friday, reconcile carrier invoices on Monday, and log store feedback before the Tuesday stand-up.` |
+| `Significantly reduced onboarding friction.` | `New stores now finish setup in 20 minutes instead of two days.` |
 
 ## The user's own words
 

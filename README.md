@@ -40,14 +40,14 @@ You write the content, and deck-builder puts it into your PowerPoint template, s
 
 ## Install
 
-You need Python 3.11 or later and [uv](https://docs.astral.sh/uv/) (or pipx, below). Rendering also needs poppler and LibreOffice; `deck-builder doctor` tells you what's missing.
+You need Python 3.11 or later and [uv](https://docs.astral.sh/uv/) (or pipx, below). Rendering uses poppler and either PowerPoint for Mac or LibreOffice. Run `deck-builder doctor` to see what's missing.
 
 Install a release, pinned to its tag, so `deck-builder` is on your PATH for you and for Claude Code's agents. Pick the newest version in the [changelog](CHANGELOG.md); releases from v0.3.0 on can be installed this way.
 
 From GitHub, with no clone:
 
 ```bash
-V=0.3.1   # the release to install
+V=0.3.2   # the release to install
 uv tool install "git+https://github.com/thefilesareinthecomputer/deck-builder@v$V" \
   -c "https://raw.githubusercontent.com/thefilesareinthecomputer/deck-builder/v$V/constraints.txt"
 ```
@@ -55,7 +55,7 @@ uv tool install "git+https://github.com/thefilesareinthecomputer/deck-builder@v$
 From a clone, which stays on whatever branch it has checked out:
 
 ```bash
-V=0.3.1
+V=0.3.2
 c="$(mktemp)" && git -C <clone> fetch --tags \
   && git -C <clone> show "v$V:constraints.txt" > "$c" \
   && uv tool install --reinstall "git+file://<clone>@v$V" -c "$c"
@@ -72,26 +72,42 @@ Why the `-c`: `uv tool install` ignores `uv.lock` and would resolve the newest v
 ```bash
 deck-builder init --dir ~/decks       # a workspace: config, the neutral brand, two example decks
 cd ~/decks
-deck-builder check workspace/decks/how-it-works --render
+deck-builder deck check how-it-works --spine
+deck-builder deck check how-it-works --render
 ```
 
 This checks, builds and renders the example deck, a short tour of how deck-builder works. The `.pptx` goes to `workspace/out/`, with slide images and a contact sheet in `workspace/out/how-it-works.render/`. Flagged slides get a red border. Open the deck's `deck.md` beside the built file to see how each slide is written.
 
 ## How to drive this repo's CLI
 
-Claude Code's agents usually run these commands for you, but every one works by hand. Run them from your workspace folder, the one `init` made, so `deck-builder` finds its `deck-builder.toml`. The one exception is `skills install`, which runs from any folder.
+Use `project paths` to find the project, available decks, bundled fonts and output folder. On first use, `project init --workspace presentations` saves the location in `deck-builder.toml`. Its optional `decks_dir` and `output_dir` are relative to that workspace. Run commands from any project subfolder.
+
+```bash
+deck-builder deck new forecast --brand neutral
+deck-builder deck stage forecast orders.csv
+# Write the claims and evidence in deck.md.
+deck-builder deck check forecast --spine
+deck-builder deck check forecast --render
+```
+
+The spine lists each title, layout and presence of a source note. Read it before building. The render returns the PowerPoint, PDF, contact sheets and paths to changed or flagged slides. Automatic previews prefer LibreOffice. PowerPoint for Mac is the fallback and can be selected with `--backend powerpoint`. Native PDF export can fail even when the deck opens. Building an editable presentation needs neither renderer.
+
+The short commands below remain supported. Claude Code's agents usually run these commands for you, but every one works by hand. The paths in the examples assume you are in the folder containing `deck-builder.toml`.
 
 | Command | What it does |
 |---|---|
 | `deck-builder init --dir <folder>` | Creates a workspace: config, the `neutral` brand and the example decks |
+| `deck-builder paths [deck]` | Prints resolved workspace and per-deck input, staging and output paths |
+| `deck-builder new <name> [--brand <slug>]` | Scaffolds a clean deck folder (`source/`, `assets/`, `assets/screenshots/`, starter `deck.md`) |
+| `deck-builder stage <deck> <files...>` | Copies user files or images into `source/`, `assets/` or `assets/screenshots/` and prints `deck.md` refs |
 | `deck-builder doctor` | Checks what's installed, such as LibreOffice and poppler for rendering |
-| `deck-builder check <deck> --render` | Checks a deck, then builds, renders and measures it. Without `--render`, only checks |
-| `deck-builder build <deck>` | Builds the `.pptx` into `workspace/out/` |
+| `deck-builder check <deck> --render [-o <path>]` | Checks a deck, then builds, renders and measures it, reporting changed and flagged slides |
+| `deck-builder build <deck>` | Builds the `.pptx` into `workspace/out/` (or `-o <path>`) and reports changed slides |
 | `deck-builder render <file.pptx>` | Renders any `.pptx` to slide images and a contact sheet |
 | `deck-builder convert <in> <out>` | Converts a deck between `.md`, `.xlsx` and `.csv` without losing anything |
 | `deck-builder import <file.pptx> <folder> --brand <slug>` | Turns an existing deck back into `deck.md` on one of your brands |
 | `deck-builder brand list` | Lists the brands by slug, the short name a deck's `brand:` line uses |
-| `deck-builder brand show <slug>` | Shows a brand's layouts, its fields and each field's budget: the most text that fits its box |
+| `deck-builder brand show <slug> [--compact]` | Shows a brand's layouts, its fields and each field's budget (`--compact` prints one line per layout) |
 | `deck-builder brand init <slug> --from brand.yaml` | Makes a brand kit from your colors, fonts and logo |
 | `deck-builder brand adopt <slug> --template <file.potx>` | Makes a brand kit from your team's existing template |
 | `deck-builder docs` | Lists the reference topics; `deck-builder docs deck-md` prints the deck format |
@@ -212,6 +228,12 @@ brands/<slug>/
 | Nothing yet | The `neutral` brand that `init` creates |
 
 Generated kits follow one design standard built on WCAG 2.2 AA, and `brand check` flags low contrast, colorblind-unsafe chart colors and small type. The default `generate.mode: projected` keeps text at 18 pt or more; `read` suits decks read on screen. `deck-builder docs design` has the full rules.
+
+Set `generate.theme: dark` in `brand.yaml` to keep the dark background across title, section and closing slides. The kit uses ink for headings, a short accent rule on dividers and the surface color for takeaway bands.
+
+For local use, the package includes 50 starter icons. It also includes the Carlito font family under the [SIL Open Font License](src/deck_builder/data/fonts/OFL.txt). LibreOffice can see the bundled font unless you supply your own fontconfig. Install the matching fonts on PowerPoint machines before choosing Carlito. Decks reference font families and keep their text editable. The engine never fetches fonts or artwork.
+
+`generate.layout_overrides` tunes individual headings and usage guidance without adding layout names. See `deck-builder docs brand-yaml`.
 
 Kits are found through `brand_paths` in `deck-builder.toml`, so they can live in any folder.
 

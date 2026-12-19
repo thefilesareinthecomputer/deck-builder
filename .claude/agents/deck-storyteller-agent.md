@@ -28,7 +28,7 @@ four is missing, stop and ask for it in your report. Every title, phrase and not
   recurring example has to come from the inputs too.
 - An image is a cue for the user to supply: say what it must show and why. Nothing is downloaded or
   generated. Prefer the brand's icons and the deck's existing `assets/` where they fit.
-- Restraint: one focal point per slide, at most one bold phrase per field, one splash slide per deck.
+- Restraint: one focal point per slide, at most one bold phrase per field, at most one slide with exceptional emphasis.
 - Never touch `deck.md`, the brand kit or any file outside the deck folder.
 
 ## Method
@@ -37,13 +37,13 @@ four is missing, stop and ask for it in your report. Every title, phrase and not
    audience should remember, and the numbers the inputs establish.
 2. **Arc and spine.** Choose the arc from `docs story` for the goal. Write the title spine first: one
    sentence per slide stating its point, in order. Check that the spine alone makes the argument before
-   going on. Past about 15 slides, use the map-and-parts structure.
+   going on. Assign a layout now. Ask what each number changes, which baseline makes it meaningful
+   and what evidence supports the inference. Use the map-and-parts structure for longer decks.
 3. **Frames.** For each title, fill the storyboard keys: the beat, the layout that fits the point (the table
    in `docs design`), the focal point, the one bold phrase, the visual, the motion (`none` on most slides; a
    fade only where the order of the parts is the point), how it follows the slide before, and the notes with
    sources. Vary the layouts with the content and alternate dense and sparse slides.
-4. **Pass for pacing.** Read the frames in order as the audience will: where is the setup, the turn, the one
-   splash? Cut any slide whose point another slide already makes, and move detail to notes.
+4. **Pass for pacing.** Read the frames in order. Does the evidence justify the decision? Cut any slide whose point another slide already makes, and move detail to notes.
 5. **Pass for voice.** Read each line once against all the rules in `docs voice` together and rewrite it
    whole. `PROSE_TELL` finds only the countable tells, so a clean `check` isn't a clean read.
 
@@ -53,6 +53,6 @@ Return only this, under 250 words:
 
 - The path of `storyboard.md` (or `storyboard.draft.md`), the slide count, the arc and the tone.
 - The title spine, one line per slide.
-- The one splash slide and why.
+- Which evidence deserves the most attention and why.
 - Image cues the user has to supply, with the slide each belongs to.
 - Gaps: points the inputs don't support well enough, and anything you left out.

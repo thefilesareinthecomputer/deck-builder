@@ -18,21 +18,21 @@ Handler = Callable[[argparse.Namespace], Result]
 
 EPILOG = """\
 start here:
-  deck-builder doctor                what this machine can do; building needs nothing
+  deck-builder project doctor        what this machine can do; building needs nothing
                                      more, rendering (--render) needs LibreOffice or
                                      PowerPoint for Mac, and poppler
-  deck-builder init                  set up this folder: deck-builder.toml, a neutral
+  deck-builder project init          set up this folder: deck-builder.toml, a neutral
                                      brand and example decks under workspace/
-  deck-builder check workspace/decks/how-it-works --render
+  deck-builder project paths         find decks, input folders and output locations
+  deck-builder deck check how-it-works --render
                                      check, build and render the example deck
   deck-builder docs deck-md          how to write a deck; `deck-builder docs` lists
                                      every topic
   deck-builder docs workflow         the steps, and where every input and output lives
 
-Run the CLI from the folder holding deck-builder.toml: the paths here and in the
-docs are relative to it, and paths you type are read from where you run. Decks live
-in workspace/decks/<deck>/, brand kits in workspace/brands/<slug>/, and built decks
-and renders in workspace/out/.
+The project and deck actions also work directly (deck check = check).
+Run from the project folder or any subfolder. Paths you type are relative to
+the current folder. Use project paths <name> to see a deck's configured paths.
 
 --config goes before the command: deck-builder --config <file> <command>. Without
 it, the config is $DECK_BUILDER_CONFIG, else the nearest deck-builder.toml at or
@@ -48,7 +48,7 @@ an output someone edited by hand (OUTPUT_EDITED). Errors go to stderr, or into t
 BRAND_ACTIONS = """\
 actions, and what each takes (anything else is refused):
   list                                  the brands: slug, version, valid, path
-  show SLUG                             a kit's layouts, each field's budget, colors, logos, icons
+  show SLUG [--compact]                 a kit's layouts, each field's budget, colors, logos, icons
   check SLUG                            check a kit: schemas, template, assets, contrast
   init SLUG --from BRAND_YAML [--out DIR] [--force]
                                         generate a kit from a brand.yaml whose slug: is SLUG
@@ -77,9 +77,24 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     ap.add_argument("--config", help="config file (default: nearest deck-builder.toml)")
     sub = ap.add_subparsers(dest="command", metavar="<command>")
     handlers: dict[str, Handler] = {}
+    groups = {
+        "project": ("init", "paths", "doctor"),
+        "deck": ("new", "stage", "check", "build", "render", "convert", "import", "fix-text"),
+    }
+    # Both spellings share the same parser and handler, including JSON command names.
+    grouped = {}
+    for group, verbs in groups.items():
+        parent = sub.add_parser(group, help=", ".join(verbs))
+        grouped[group] = parent.add_subparsers(dest="command", required=True, metavar="<action>",
+                                                help=f"choose a {group} action")
 
     def add(name: str, help_: str, handler: Handler) -> argparse.ArgumentParser:
-        p = sub.add_parser(name, help=help_, description=help_)
+        group = next((g for g, verbs in groups.items() if name in verbs), None)
+        if group:
+            p = grouped[group].add_parser(name, help=help_, description=help_)
+            sub.choices[name] = p
+        else:
+            p = sub.add_parser(name, help=help_, description=help_)
         p.add_argument("--json", action="store_true", help="print one JSON object")
         handlers[name] = handler
         return p
@@ -90,6 +105,7 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p.add_argument("code", help="an issue code from a check or build, e.g. BUDGET_CHARS")
 
     p = add("init", "create the workspace, config, neutral example brand and example decks", commands.init_cmd)
+    p.add_argument("--workspace", help="dedicated workspace folder relative to the new config or absolute")
     p.add_argument("--dir", help="the folder to set up, created if missing: deck-builder.toml and workspace/ "
                                  "(brands, decks, out) go in it (default: the current directory)")
     p = add("doctor", "check dependencies, render backends, the config and the agents' tools; exits 2 when decks "
@@ -111,6 +127,25 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p.add_argument("--force", action="store_true",
                    help="replace the generated files of an existing kit, or an existing asset; the whole kit is "
                         "copied to <kit>/backups/<time>/ first")
+    p.add_argument("--compact", action="store_true",
+                   help="show: print a dense one-line-per-layout cheat sheet for agents")
+    p = add("paths", "print the resolved workspace and per-deck input, staging and output paths", commands.paths_cmd)
+    p.add_argument("deck", nargs="?",
+                   help="optional deck slug (under workspace/decks/), deck folder, or deck file")
+    p = add("new", "scaffold a new deck folder with source/, assets/, screenshots/ and a starter deck.md",
+            commands.new_cmd)
+    p.add_argument("name", help="deck slug (lowercase letters, digits, hyphens, e.g. q4-plan)")
+    p.add_argument("--brand", help="brand slug for front matter (default: config default_brand or neutral)")
+    p.add_argument("--dir", help="create the deck in this folder instead of workspace/decks/<name>")
+    p.add_argument("--title", help="title for the starter deck (default: derived from name)")
+    p.add_argument("--force", action="store_true", help="replace an existing deck.md in the target folder")
+    p = add("stage", "copy user input files into a deck's source/, assets/ or assets/screenshots/ folder",
+            commands.stage_cmd)
+    p.add_argument("deck", help="deck slug (under workspace/decks/), deck folder, or deck file")
+    p.add_argument("files", nargs="+", help="one or more source files or images to copy in (originals stay untouched)")
+    p.add_argument("--as", dest="as_", choices=["source", "asset", "screenshot"], default=None,
+                   help="where to place the files (default: images -> assets/, everything else -> source/)")
+    p.add_argument("--force", action="store_true", help="replace an existing staged file of the same name")
     p = add("inspect", "list a template's layouts and placeholders, or the words on every slide of any .pptx",
             commands.inspect_cmd)
     p.add_argument("template", help="a .potx or .pptx")
@@ -124,17 +159,21 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
     p.add_argument("target", help="a brand slug, or a deck file to list the assets its slides use")
     p.add_argument("--images", action="store_true", help="for a deck: each image its fields and notes name, and "
                    "whether it's shown, cropped, notes only, missing or unused")
-    deck_help = "a deck.md, deck.xlsx or deck.csv file, or the folder holding it"
+    deck_help = "a deck name, a deck.md, deck.xlsx or deck.csv file, or the folder holding it"
     p = add("check", "validate a deck; with --render, also build, render and measure it", commands.check)
     p.add_argument("deck", help=deck_help)
     p.add_argument("--brand", help="brand slug (overrides the deck's brand:)")
     p.add_argument("--render", action="store_true", help="also build, render and measure: the .pptx goes to "
                    "workspace/out/<deck folder name>.pptx (or the front matter's output:), and the PDF, slide "
                    "PNGs and contact sheets into <name>.render/ beside it")
+    p.add_argument("--spine", action="store_true", help="review titles, layouts and source notes before building")
     p.add_argument("--trim", action="store_true", help="list the text budget issues as one row per field, most "
                    "over first: trim (doesn't fit its box) or fits (over a rough count only)")
     p.add_argument("--backend", choices=["auto", "powerpoint", "libreoffice"], default=None,
-                   help="only with --render: default from config: auto prefers LibreOffice, then PowerPoint")
+                   help="only with --render: default from config: auto prefers LibreOffice, then PowerPoint for Mac")
+    p.add_argument("-o", "--output",
+                   help="only with --render: the .pptx to write, or an existing folder to write it in "
+                        "(the .render/ folder goes beside it)")
     p.add_argument("--force", action="store_true",
                    help="only with --render: replace the output even if it was hand-edited after a previous build")
     p = add("build", "build a deck into a .pptx", commands.build)
@@ -173,7 +212,7 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, Handler]]:
             "slides to look at", commands.render_cmd)
     p.add_argument("pptx", help="a built .pptx (to build and render a deck in one step: check --render)")
     p.add_argument("--backend", choices=["auto", "powerpoint", "libreoffice"], default=None,
-                   help="default from config: auto prefers LibreOffice, then PowerPoint")
+                   help="default from config: auto prefers LibreOffice, then PowerPoint for Mac")
     p.add_argument("--slides", help="only these slide numbers, comma-separated; the other slides' PNGs from an "
                                     "earlier run stay, deck.pdf holds the whole deck and the contact sheets only "
                                     "these slides")
@@ -217,6 +256,7 @@ def run(handler: Handler, args: argparse.Namespace) -> Result:
         result.data["error"] = str(e)
         if e.code:
             result.data["code"] = e.code
+            result.data["next"] = f"deck-builder explain {e.code}"
         return result
     except Exception as e:
         traceback.print_exc()

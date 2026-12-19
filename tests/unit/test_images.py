@@ -31,6 +31,18 @@ def test_cues_read_the_path_when_the_first_part_names_an_image():
                                                  ("screenshot", "assets/b.jpg")]
 
 
+def test_repoint_changes_only_the_path_of_the_cue_that_names_the_file():
+    notes = ("See assets/a.png first.\n- Screenshot: `assets/a.png` | shows: assets/a.png, again\n"
+             "DIAGRAM: assets/b.png\nSCREENSHOT: the run page\n")
+    assert images.repoint(notes, "assets/a.png", "assets/slide01-0f.png") == (
+        "See assets/a.png first.\n- Screenshot: `assets/slide01-0f.png` | shows: assets/a.png, again\n"
+        "DIAGRAM: assets/b.png\nSCREENSHOT: the run page\n")
+    assert images.repoint(notes, "assets/c.png", "assets/slide01-0f.png") == notes  # no cue names it
+    # a line break typed with Shift+Enter in PowerPoint's notes reads as \v, and `cues` takes it as a line end
+    assert images.repoint("Intro\vSCREENSHOT: assets/a.png\vDone", "assets/a.png", "assets/n.png") == (
+        "Intro\vSCREENSHOT: assets/n.png\vDone")
+
+
 def test_a_cue_on_a_layout_with_no_image_slot_warns_with_the_layouts_and_what_moving_costs(ws, capsys):
     p = write_deck(ws, """
         ---

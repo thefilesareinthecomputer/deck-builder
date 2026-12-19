@@ -35,6 +35,11 @@ class Cue:
     text: str
 
 
+def _cue_path(text: str) -> str | None:
+    first = text.split("|", 1)[0].strip().strip("`")
+    return first if first and PurePosixPath(first).suffix.lower() in IMAGE_EXT | {".svg"} else None
+
+
 def cues(notes: str) -> list[Cue]:
     out = []
     for ln in notes.splitlines():
@@ -42,10 +47,20 @@ def cues(notes: str) -> list[Cue]:
         if not m:
             continue
         text = m.group(2).strip()
-        first = text.split("|", 1)[0].strip().strip("`")
-        path = first if first and PurePosixPath(first).suffix.lower() in IMAGE_EXT | {".svg"} else None
-        out.append(Cue(m.group(1).lower(), path, text))
+        out.append(Cue(m.group(1).lower(), _cue_path(text), text))
     return out
+
+
+def repoint(notes: str, old: str, new: str) -> str:
+    """The notes with each image cue that names the file `old` naming `new` instead; every other character,
+    the rest of the cue's line included, stays as written."""
+    lines = notes.splitlines(keepends=True)  # the line ends `cues` reads, each kept as it was
+    for i, ln in enumerate(lines):
+        m = CUE.match(ln)
+        if m and _cue_path(m.group(2)) == old:
+            at = m.start(2)
+            lines[i] = ln[:at] + ln[at:].replace(old, new, 1)
+    return "".join(lines)
 
 
 def photo_slots(fspecs: dict[str, Any]) -> list[str]:

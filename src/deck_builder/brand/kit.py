@@ -175,7 +175,15 @@ def contrast_issues(brand: Brand) -> list[Issue]:
     each table status color against every fill it can sit on (its row, its band, and the background)."""
     assert brand.template is not None
     slots = brand_inspect.theme(brand.template)["colors"]
-    text_pairs = TEXT_PAIRS + (GENERATED_PAIRS if brand.tokens.get("generated") else ())
+    text_pairs = list(TEXT_PAIRS + (GENERATED_PAIRS if brand.tokens.get("generated") else ()))
+    if brand.tokens.get("generated") and slots.get("dk1") and slots.get("lt1") and slots.get("dk2"):
+        on_prim = "dk1" if contrast(slots["dk2"], slots["dk1"]) >= contrast(slots["dk2"], slots["lt1"]) else "lt1"
+        dark_bg = luminance(slots["lt1"]) < 0.18
+        text_pairs = [(on_prim, "dk2", lo) if (fg, bg) == ("lt1", "dk2") else (fg, bg, lo)
+                      for fg, bg, lo in text_pairs]
+        if dark_bg and slots.get("accent2") and contrast(slots["accent2"], slots["dk2"]) < 3.0:
+            text_pairs = [(on_prim, "dk2", lo) if (fg, bg) == ("accent2", "dk2") else (fg, bg, lo)
+                          for fg, bg, lo in text_pairs]
     pairs = [(f"{fg} on {bg}", slots.get(fg), slots.get(bg), lo) for fg, bg, lo in text_pairs]
     icon_ref = (brand.meta.get("icons") or {}).get("default_color")
     chart_refs = (brand.tokens.get("chart") or {}).get("colors") or []
@@ -400,4 +408,21 @@ def show_text(d: dict[str, Any]) -> str:
     f = d["furniture"]
     lines.append(f"slide numbers: {', '.join(f['slide_numbers']) or 'none'} (front matter slide_numbers: false "
                  f"turns them off); footer: {', '.join(f['footer']) or 'none'} (shown when front matter sets footer:)")
+    return "\n".join(lines)
+
+
+def show_compact_text(d: dict[str, Any]) -> str:
+    """Dense one-line-per-layout cheat sheet for coding agents."""
+    lines = [f"{d['slug']} {d['version']} | palette: {', '.join(d['palette'])}"]
+    if d["logos"] or d["icons"]:
+        parts = []
+        if d["logos"]:
+            parts.append("logos: " + ", ".join(f"brand:logo/{x}" for x in d["logos"]))
+        if d["icons"]:
+            parts.append("icons: " + ", ".join(f"brand:icon/{x}" for x in d["icons"]))
+        lines.append(" | ".join(parts))
+    for lname, ls in d["layouts"].items():
+        head = f" [##->{ls['heading']}]" if "heading" in ls else ""
+        fields = ", ".join(f"{f}({s})" for f, s in ls["fields"].items())
+        lines.append(f"{lname}{head}: {fields}")
     return "\n".join(lines)

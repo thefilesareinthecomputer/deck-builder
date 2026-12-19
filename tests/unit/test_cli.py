@@ -116,8 +116,17 @@ def test_the_help_names_what_a_newcomer_needs_before_the_first_error(capsys):
     """A model driving the CLI from its help alone: what to run first, what rendering needs, how to write a
     deck, where config comes from, what each exit code covers and how to get a fix."""
     top = " ".join(help_of(capsys).split())
-    for text in ("deck-builder doctor", "LibreOffice", "poppler", "deck-builder docs deck-md", "DECK_BUILDER_CONFIG",
-                 "deck-builder explain <CODE>", "warnings don't change it", "OUTPUT_EDITED"):
+    for text in (
+        "deck-builder project doctor",
+        "project paths",
+        "LibreOffice",
+        "poppler",
+        "deck-builder docs deck-md",
+        "DECK_BUILDER_CONFIG",
+        "deck-builder explain <CODE>",
+        "warnings don't change it",
+        "OUTPUT_EDITED",
+    ):
         assert text in top, text
     check = " ".join(help_of(capsys, "check").split())
     assert "workspace/out/<deck folder name>.pptx" in check

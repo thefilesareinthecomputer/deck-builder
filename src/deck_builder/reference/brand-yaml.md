@@ -61,13 +61,14 @@ lint:                            # enforced by `check`
 
 generate:                        # read only by `brand init`
   slide_size: "16:9"             # 16:9 | 4:3
+  theme: light                   # light | dark (dark keeps the background on covers and dividers)
   layout_set: standard           # minimal | standard | full | designed
   logo_on_master: primary        # a logo id, or leave out
   slide_numbers: true            # a small number at the bottom left of content slides (default true)
   mode: projected                # projected | read: presented to a room, or sent and read on screen
   body_anchor: middle            # middle | top: where single-column body text sits (read mode: top)
-  big_number: light              # light | dark: dark puts the numeral on the primary color (default light)
-  takeaway: band                 # band | quote: a band in the primary color, or an italic line under the content
+  big_number: light              # light | dark: dark uses the divider background and accent numeral
+  takeaway: band                 # band | quote: a primary band (surface on dark kits) or an italic line
   icons: {tile: none}            # none | square | circle: icon-row icons drawn white on a primary-color tile
   bands: {label_shape: parallelogram}  # parallelogram | rectangle (designed set)
   process: {icons: false}        # true: each process step holds a white icon, its title under the arrow (designed set)
@@ -130,7 +131,31 @@ the filled slots evenly and fits each logo inside its slot, never cropped. `kick
 short section label above the title, and `subtitle:` is one line under it; leave either out and
 nothing is drawn, though the title and body keep their designed-set positions.
 
+## Customize an existing layout
+
+Start from the nearest layout in `brand show`. Keep its field names, placeholder indexes and behavior.
+For example, enlarge the chart headline while leaving other titles alone.
+
+```yaml
+generate:
+  layout_set: designed
+  layout_overrides:
+    chart:
+      use: Compare actual demand with the approved plan.
+      heading_size: 36
+      heading_bold: true
+```
+
+Each key must belong to the chosen set. Heading settings affect the main field, including the numeral
+on `big-number` or the sentence on `statement`. The generator recalculates its budget. Bump the kit
+version, regenerate a copy and render a representative deck. For different placeholder geometry,
+adopt a template with the required layout and map its fields in `tokens.yaml`.
+
 ## Fonts
+
+`project paths` lists the four packaged Carlito faces. To use them, choose `family: Carlito` for
+heading and body. LibreOffice gets a local fontconfig for that process unless you supply one.
+PowerPoint needs the same fonts installed. The engine never installs or embeds fonts.
 
 Every machine that renders needs the fonts installed, or the renderer substitutes and `render`
 reports `MISSING_FONT`. If decks go to people without the fonts, choose fonts that ship with
