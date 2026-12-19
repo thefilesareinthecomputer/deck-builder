@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## 0.3.3 - 2026-12-19
+
+### Dependencies
+
+- `lxml` 6.1.3 to 6.2.1 and `xlsxwriter` 3.2.9 to 3.3.5 (both through `python-pptx`), and `rpds-py` 2026.6.3 to 2026.9.1 (through `jsonschema`), in `uv.lock` and `constraints.txt`. Tested by the full suite and the render tier.
+
 ## 0.3.2 - 2026-12-18
 
 ### Added
