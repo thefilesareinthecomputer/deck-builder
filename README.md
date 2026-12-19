@@ -47,7 +47,7 @@ Install a release, pinned to its tag, so `deck-builder` is on your PATH for you 
 From GitHub, with no clone:
 
 ```bash
-V=0.3.2   # the release to install
+V=0.3.3   # the release to install
 uv tool install "git+https://github.com/thefilesareinthecomputer/deck-builder@v$V" \
   -c "https://raw.githubusercontent.com/thefilesareinthecomputer/deck-builder/v$V/constraints.txt"
 ```
@@ -55,7 +55,7 @@ uv tool install "git+https://github.com/thefilesareinthecomputer/deck-builder@v$
 From a clone, which stays on whatever branch it has checked out:
 
 ```bash
-V=0.3.2
+V=0.3.3
 c="$(mktemp)" && git -C <clone> fetch --tags \
   && git -C <clone> show "v$V:constraints.txt" > "$c" \
   && uv tool install --reinstall "git+file://<clone>@v$V" -c "$c"
