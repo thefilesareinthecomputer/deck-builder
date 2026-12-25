@@ -36,5 +36,5 @@ typing-extensions==4.16.0
     # via
     #   python-pptx
     #   referencing
-xlsxwriter==3.3.5
+xlsxwriter==3.3.6
     # via python-pptx
